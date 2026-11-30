@@ -25,6 +25,7 @@ export default function AdminSidebar() {
     { id: 'dashboard', icon: '📊', label: 'Dashboard' },
     { id: 'soal', icon: '📝', label: 'Bank Soal' },
     { id: 'payments', icon: '💳', label: 'Pembayaran' },
+    { id: 'packages', icon: '📦', label: 'Paket' },
     { id: 'settings', icon: '⚙️', label: 'Pengaturan' },
     { id: 'video', icon: '🎬', label: 'Video Belajar' },
     { id: 'landing', icon: '🌐', label: 'Landing Page' },
@@ -32,7 +33,7 @@ export default function AdminSidebar() {
   const primaryMobileItems = navItems.slice(0, 3);
   const moreMobileItems = navItems.slice(3);
 
-  const currentPage = pathname?.split('/').pop() || 'dashboard';
+  const currentPage = pathname?.split('/')[2] || 'dashboard';
 
   const handleNav = (id: string) => {
     setIsMoreOpen(false);

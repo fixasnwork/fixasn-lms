@@ -80,7 +80,7 @@ export default async function AdminLayout({
           --brand-dark: ${brandDark};
         }
       `}</style>
-      <div className="min-h-screen bg-[#F0F4FF]">
+      <div className="min-h-screen bg-[#F0F4FF] has-data-[ui=admin-packages]:bg-background">
         <Suspense fallback={<div className="hidden md:flex w-60 fixed h-screen top-0 bg-gradient-to-b from-brand-dark to-brand" />}>
           <AdminSidebar />
         </Suspense>

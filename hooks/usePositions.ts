@@ -21,5 +21,5 @@ export function useSavePosition() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Gagal menyimpan jabatan.');
     return data.position as Position;
-  }, onSuccess: () => Promise.all([['positions'], ['tryouts'], ['all-tryouts'], ['package-tryouts']].map((queryKey) => client.invalidateQueries({ queryKey }))) });
+  }, onSuccess: () => Promise.all([['positions'], ['tryouts'], ['all-tryouts'], ['package-tryouts'], ['admin-package-contents']].map((queryKey) => client.invalidateQueries({ queryKey }))) });
 }

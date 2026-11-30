@@ -61,4 +61,12 @@ describe('AdminSidebar', () => {
     expect(logoutMock).toHaveBeenCalledOnce();
     expect(signOutMock).toHaveBeenCalledOnce();
   });
+
+  it('opens the dedicated packages page from the mobile menu', () => {
+    render(<AdminSidebar />);
+    fireEvent.click(screen.getByTestId('admin-more-toggle'));
+    fireEvent.click(within(screen.getByTestId('admin-more-menu')).getByRole('button', { name: /Paket/i }));
+    expect(pushMock).toHaveBeenCalledWith('/admin/packages');
+    expect(screen.queryByTestId('admin-more-menu')).not.toBeInTheDocument();
+  });
 });

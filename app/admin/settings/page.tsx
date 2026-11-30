@@ -2,10 +2,6 @@
 
 import { usePositions } from '@/hooks/usePositions';
 import PositionManager from '@/components/admin/PositionManager';
-import BenefitsEditor from '@/components/admin/BenefitsEditor';
-import { ACCESS_DURATION_OPTIONS, accessDurationLabel } from '@/lib/packageAccess';
-
-
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 
@@ -24,7 +20,7 @@ function localDatetimeToIso(localDatetime: string): string | undefined {
   const d = new Date(localDatetime);
   return isNaN(d.getTime()) ? undefined : d.toISOString();
 }
-import type { Package, Tryout, BankAccount } from '@/lib/types';
+import type { Tryout, BankAccount } from '@/lib/types';
 import { getEntityStatus, type EntityStatus } from '@/lib/availability';
 import { useLogoConfig } from '@/hooks/useTryoutQueries';
 import { useAppStore } from '@/store/useAppStore';
@@ -45,13 +41,7 @@ const STATUS_COLORS: Record<EntityStatus, string> = {
 };
 import { Button, Card, Modal } from '@/components/ui';
 import {
-  usePackages,
-  useUpdatePackage,
-  useDeletePackage,
-  useCreatePackage,
   useAllTryouts,
-  usePackageTryouts,
-  useSetPackageTryouts,
   useCreateTryout,
   useUpdateTryout,
   useDeleteTryout,
@@ -109,94 +99,6 @@ function DateRangeField({
 }
 
 /* ── Small tryout selector modal ──────────────────────────────── */
-function TryoutSelectorModal({
-  open,
-  onClose,
-  packageId,
-  packageName,
-}: {
-  open: boolean;
-  onClose: () => void;
-  packageId: number;
-  packageName: string;
-}) {
-  const { data: allTryouts = [], isFetching: loadingList } = useAllTryouts();
-  const { data: assigned, isFetching: loadingAssigned } = usePackageTryouts(packageId);
-  const setTryouts = useSetPackageTryouts();
-
-  // Stable reference to avoid new [] every render during loading (causes infinite loop)
-  const safeAssigned = assigned ?? [];
-
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(safeAssigned.map((t) => t.id)));
-  const [prevAssigned, setPrevAssigned] = useState(safeAssigned);
-
-  // Reset selectedIds only when assigned data actually loads or changes,
-  // not on every render — a user toggle would otherwise be overwritten.
-  if (!loadingAssigned && prevAssigned !== safeAssigned) {
-    setPrevAssigned(safeAssigned);
-    setSelectedIds(new Set(safeAssigned.map((t) => t.id)));
-  }
-
-  const toggle = (id: number) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const save = () => {
-    setTryouts.mutate(
-      { packageId, tryoutIds: [...selectedIds] },
-      { onSuccess: () => onClose() }
-    );
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} title={`Atur Tryout - ${packageName}`} width={500}>
-      <div className="flex flex-col gap-3 max-h-80 overflow-y-auto mb-4">
-        {loadingList || loadingAssigned ? (
-          <div className="text-center text-gray-400 text-sm py-8">Memuat daftar tryout...</div>
-        ) : allTryouts.length === 0 ? (
-          <div className="text-center text-gray-400 text-sm py-8">
-            Belum ada tryout. Buat tryout dulu di bagian &quot;Kelola Tryout&quot;.
-          </div>
-        ) : (
-          allTryouts.map((t) => (
-            <label
-              key={t.id}
-              className="flex items-center gap-3 p-3 border border-gray-100 rounded-xl bg-gray-50 cursor-pointer hover:bg-blue-50 transition-colors"
-            >
-              <input
-                type="checkbox"
-                checked={selectedIds.has(t.id)}
-                onChange={() => toggle(t.id)}
-                className="w-4 h-4"
-              />
-              <div className="flex-1">
-                <div className="font-bold text-sm text-brand">
-                  {t.name} {t.isTrial && <span className="text-amber-500 text-xs">(Trial)</span>}
-                </div>
-                <div className="text-xs text-gray-400">
-                  {t.durationMin} menit · {t._questionCount || 0} soal · Urutan {t.sortOrder}
-                </div>
-              </div>
-            </label>
-          ))
-        )}
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Batal</Button>
-        <Button variant="primary" size="sm" onClick={save} disabled={setTryouts.isPending}>
-          {setTryouts.isPending ? 'Menyimpan...' : `Simpan (${selectedIds.size} tryout)`}
-        </Button>
-      </div>
-    </Modal>
-  );
-}
-
-/* ── Tryout manage modal ──────────────────────────────────────── */
 function TryoutManageModal({
   open,
   onClose,
@@ -325,266 +227,6 @@ function TryoutManageModal({
 }
 
 /* ── Package create modal ──────────────────────────────────────── */
-function AccessDurationField({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  return (
-    <div>
-      <label className="text-xs font-bold text-gray-500 block mb-1">
-        Durasi akses paket
-        <select value={value} onChange={(event) => onChange(Number(event.target.value))} className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-bold">
-          {ACCESS_DURATION_OPTIONS.map((option) => <option key={option.months} value={option.months}>{option.label}</option>)}
-        </select>
-      </label>
-      <p className="text-xs text-gray-400">Dihitung sejak pembayaran diverifikasi. Perubahan berlaku untuk pembelian berikutnya.</p>
-    </div>
-  );
-}
-
-function PackageCreateModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const createPackage = useCreatePackage();
-
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [benefits, setBenefits] = useState<string[]>([]);
-  const [price, setPrice] = useState(0);
-  const [isTrial, setIsTrial] = useState(false);
-  const [includesVideoPembelajaran, setIncludesVideoPembelajaran] = useState(false);
-  const [accessDurationMonths, setAccessDurationMonths] = useState(1);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-
-  const save = () => {
-    if (!name.trim()) return;
-    createPackage.mutate(
-      {
-        name: name.trim(),
-        description: description.trim(),
-        benefits,
-        price,
-        isTrial,
-        includesVideoPembelajaran,
-        accessDurationMonths,
-        startDate: localDatetimeToIso(startDate),
-        endDate: localDatetimeToIso(endDate),
-      },
-      {
-        onSuccess: () => {
-          onClose();
-          setName('');
-          setDescription('');
-          setPrice(0);
-          setIsTrial(false);
-          setIncludesVideoPembelajaran(false);
-          setAccessDurationMonths(1);
-          setStartDate('');
-          setEndDate('');
-        },
-      }
-    );
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} title="Tambah Paket" width={450}>
-      <div className="flex flex-col gap-4">
-        <div>
-          <label className="text-xs font-bold text-gray-500 block mb-1">Nama Paket</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Paket Premium" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-bold" />
-        </div>
-        <div>
-          <label className="text-xs font-bold text-gray-500 block mb-1">Deskripsi</label>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Contoh: 5 Paket Tryout SKD" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-bold text-gray-500 block mb-1">Harga (Rp)</label>
-            <input type="number" value={price} min={0} onChange={(e) => setPrice(Number(e.target.value))} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-gray-500 block mb-1">Opsi</label>
-            <div className="flex gap-3 items-center min-h-[42px]">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 cursor-pointer">
-                <input type="checkbox" checked={isTrial} onChange={(e) => setIsTrial(e.target.checked)} className="w-4 h-4" /> Trial
-              </label>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 cursor-pointer">
-                <input type="checkbox" checked={includesVideoPembelajaran} onChange={(e) => setIncludesVideoPembelajaran(e.target.checked)} data-testid="pkg-includes-video" className="w-4 h-4" /> Video Pembelajaran
-              </label>
-            </div>
-          </div>
-        </div>
-        <BenefitsEditor value={benefits} onChange={setBenefits} />
-          <AccessDurationField value={accessDurationMonths} onChange={setAccessDurationMonths} />
-        <div>
-          <p className="text-xs font-bold text-gray-500 mb-2">Periode penjualan (tidak membatasi akses yang sudah dibeli)</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <DateRangeField
-              startDate={startDate}
-              endDate={endDate}
-              onStartDateChange={setStartDate}
-              onEndDateChange={setEndDate}
-              startTestId="pkg-start-date"
-              endTestId="pkg-end-date"
-            />
-          </div>
-        </div>
-        {createPackage.error && <div className="text-xs text-red-600 bg-red-50 p-2 rounded-lg">{createPackage.error.message}</div>}
-        <Button variant="primary" onClick={save} disabled={createPackage.isPending || !name.trim()}>
-          {createPackage.isPending ? 'Menyimpan...' : 'Tambah Paket'}
-        </Button>
-      </div>
-    </Modal>
-  );
-}
-
-/* ── Package edit card ─────────────────────────────────────────── */
-function PackageCard({
-  pkg,
-  onUpdated,
-  onDeleted,
-}: {
-  pkg: Package & { tryoutCount?: number };
-  onUpdated: () => void;
-  onDeleted: () => void;
-}) {
-  const updatePackage = useUpdatePackage();
-  const deletePackage = useDeletePackage();
-
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(pkg.name ?? '');
-  const [description, setDescription] = useState(pkg.description ?? '');
-  const [benefits, setBenefits] = useState<string[]>(pkg.benefits ?? []);
-  const [price, setPrice] = useState(pkg.price ?? 0);
-  // Coerce to boolean so checkboxes stay controlled even when DB returns null/undefined
-  const [isTrial, setIsTrial] = useState(Boolean(pkg.isTrial));
-  const [includesVideoPembelajaran, setIncludesVideoPembelajaran] = useState(Boolean(pkg.includesVideoPembelajaran));
-  const [accessDurationMonths, setAccessDurationMonths] = useState(pkg.accessDurationMonths ?? 1);
-  const [startDate, setStartDate] = useState(isoToLocalDatetime(pkg.startDate));
-  const [endDate, setEndDate] = useState(isoToLocalDatetime(pkg.endDate));
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [showTryoutSelector, setShowTryoutSelector] = useState(false);
-
-  const saveEdit = () => {
-    if (!name.trim()) return;
-    updatePackage.mutate(
-      {
-        id: pkg.id,
-        name: name.trim(),
-        description: description.trim(),
-        benefits,
-        price,
-        isTrial,
-        includesVideoPembelajaran,
-        accessDurationMonths,
-        startDate: localDatetimeToIso(startDate),
-        endDate: localDatetimeToIso(endDate),
-      },
-      { onSuccess: () => { setEditing(false); onUpdated(); } }
-    );
-  };
-
-  const confirmDelete = () => {
-    deletePackage.mutate(pkg.id, {
-      onSuccess: () => { setShowConfirm(false); onDeleted(); },
-    });
-  };
-
-  return (
-    <>
-      {editing ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 border border-gray-100 rounded-xl bg-blue-50">
-          <div>
-            <label className="text-xs font-bold text-gray-500 block mb-1">Nama Paket</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-bold" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-gray-500 block mb-1">Deskripsi</label>
-            <input value={description} onChange={(e) => setDescription(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-gray-500 block mb-1">Harga (Rp)</label>
-            <input type="number" value={price} min={0} onChange={(e) => setPrice(Number(e.target.value))} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-gray-500 block mb-1">Opsi</label>
-            <div className="flex gap-2 items-center flex-wrap">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 cursor-pointer">
-                <input type="checkbox" checked={isTrial} onChange={(e) => setIsTrial(e.target.checked)} className="w-4 h-4" /> Trial
-              </label>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 cursor-pointer">
-                <input type="checkbox" checked={includesVideoPembelajaran} onChange={(e) => setIncludesVideoPembelajaran(e.target.checked)} className="w-4 h-4" /> Video Pembelajaran
-              </label>
-            </div>
-          </div>
-          <BenefitsEditor value={benefits} onChange={setBenefits} />
-        <AccessDurationField value={accessDurationMonths} onChange={setAccessDurationMonths} />
-          <div>
-            <p className="text-xs font-bold text-gray-500 mb-2">Periode penjualan (tidak membatasi akses yang sudah dibeli)</p>
-            <div className="grid gap-3">
-              <DateRangeField
-                startDate={startDate}
-                endDate={endDate}
-                onStartDateChange={setStartDate}
-                onEndDateChange={setEndDate}
-                startTestId="pkg-start-date"
-                endTestId="pkg-end-date"
-              />
-            </div>
-          </div>
-          <div className="flex items-end gap-2">
-            <Button variant="primary" size="sm" onClick={saveEdit} disabled={updatePackage.isPending}>
-              {updatePackage.isPending ? 'Menyimpan...' : 'Simpan'}
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setEditing(false)}>Batal</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 border border-gray-100 rounded-xl bg-gray-50">
-          <div>
-            <div className="font-extrabold text-sm text-brand">{pkg.name}</div>
-            <div className="text-xs text-gray-400 mt-0.5">{pkg.description || '—'}</div>
-            <p className="text-xs text-gray-500 mt-1">Akses {accessDurationLabel(pkg.accessDurationMonths)} sejak verifikasi</p>
-          </div>
-          <div>
-            <div className="font-bold text-sm">Rp {pkg.price.toLocaleString()}</div>
-            <div className="text-xs text-gray-400">{pkg.tryoutCount ?? 0} tryout</div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${STATUS_COLORS[getEntityStatus(pkg)]}`}>{STATUS_LABELS[getEntityStatus(pkg)]}</span>
-            {pkg.isTrial && <span className="text-xs font-bold text-amber-500 bg-amber-50 px-2 py-0.5 rounded-md">Trial</span>}
-            {pkg.includesVideoPembelajaran && <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">🎬 Video</span>}
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>✏️</Button>
-            <Button variant="outline" size="sm" onClick={() => setShowTryoutSelector(true)}>🎯 Tryout</Button>
-            <Button variant="danger" size="sm" onClick={() => setShowConfirm(true)}>🗑️</Button>
-          </div>
-        </div>
-      )}
-
-      <TryoutSelectorModal
-        open={showTryoutSelector}
-        onClose={() => setShowTryoutSelector(false)}
-        packageId={pkg.id}
-        packageName={pkg.name}
-      />
-
-      {showConfirm && (
-        <Modal open onClose={() => setShowConfirm(false)} title="Hapus Paket?" width={400}>
-          <p className="text-sm text-gray-600 mb-4">
-            Yakin ingin menghapus <strong>{pkg.name}</strong>? Tindakan ini tidak bisa dibatalkan.
-            {deletePackage.error && (
-              <span className="block mt-2 text-red-600 font-semibold">{deletePackage.error.message}</span>
-            )}
-          </p>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => setShowConfirm(false)}>Batal</Button>
-            <Button variant="danger" size="sm" onClick={confirmDelete} disabled={deletePackage.isPending}>
-              {deletePackage.isPending ? 'Menghapus...' : 'Hapus'}
-            </Button>
-          </div>
-        </Modal>
-      )}
-    </>
-  );
-}
-
-/* ── Bank edit card ────────────────────────────────────────────── */
 function BankCard({
   bank,
   onUpdated,
@@ -709,7 +351,6 @@ function TryoutCard({
 export default function SettingsPage() {
   const [showPositions, setShowPositions] = useState(false);
   const { fetchLogoConfig } = useAppStore();
-  const { data: packages = [], isFetching: loadingPkgs, error: pkgsError } = usePackages();
 
   // Load DB config on mount so brand colors (CSS vars) apply on hard refresh
   useEffect(() => {
@@ -718,7 +359,6 @@ export default function SettingsPage() {
   const { data: banks = [], isFetching: loadingBanks, error: banksError } = useAdminBanks();
   const { data: allTryouts = [], isFetching: loadingTryouts } = useAllTryouts();
 
-  const [showCreatePkg, setShowCreatePkg] = useState(false);
   const [showCreateTryout, setShowCreateTryout] = useState(false);
   const [editTryout, setEditTryout] = useState<Tryout | null>(null);
   const [showCreateBank, setShowCreateBank] = useState(false);
@@ -729,13 +369,13 @@ export default function SettingsPage() {
     setTimeout(() => setMsg(''), 2500);
   };
 
-  const isLoading = loadingPkgs || loadingBanks || loadingTryouts;
+  const isLoading = loadingBanks || loadingTryouts;
 
   if (isLoading) {
     return (
       <div>
         <h2 className="font-black text-xl sm:text-2xl text-brand mb-1">⚙️ Pengaturan</h2>
-        <p className="text-gray-400 text-sm mb-6">Kelola paket, tryout, dan rekening pembayaran.</p>
+        <p className="text-gray-400 text-sm mb-6">Kelola tryout, tampilan web, dan rekening pembayaran.</p>
         <div className="bg-white border border-gray-200 rounded-xl p-4 flex items-center gap-2 text-gray-400 text-sm">
           <span className="inline-block w-4 h-4 border-2 border-gray-300 border-t-blue-500 rounded-full animate-spin" />
           Memuat data...
@@ -750,44 +390,18 @@ export default function SettingsPage() {
       {showPositions && <PositionManager onClose={() => setShowPositions(false)} />}
       <h2 className="font-black text-xl sm:text-2xl text-brand mb-1">⚙️ Pengaturan</h2>
       <p className="text-gray-400 text-sm mb-6">
-        Kelola paket, tryout, dan rekening pembayaran.
+        Kelola tryout, tampilan web, dan rekening pembayaran.
       </p>
 
       {msg && (
         <div className="bg-green-50 border border-green-200 rounded-xl p-3 mb-5 font-bold text-green-700 text-sm">{msg}</div>
       )}
 
-      {(pkgsError || banksError) && (
+      {banksError && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 font-bold text-red-700 text-sm">
           Gagal memuat data.
         </div>
       )}
-
-      {/* ── Packages Section ──────────────────────────────────── */}
-      <Card className="mb-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-          <h3 className="font-extrabold text-base text-brand">📦 Paket Tryout</h3>
-          <Button variant="primary" size="sm" onClick={() => setShowCreatePkg(true)}>
-            + Tambah Paket
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-4">
-          {packages.length === 0 && (
-            <p className="text-sm text-gray-400 text-center py-6">Belum ada paket. Klik &quot;Tambah Paket&quot; untuk membuat.</p>
-          )}
-          {packages.map((pkg) => (
-            <PackageCard
-              key={pkg.id}
-              pkg={pkg}
-              onUpdated={() => showMsg('✅ Paket berhasil diperbarui')}
-              onDeleted={() => showMsg('✅ Paket berhasil dihapus')}
-            />
-          ))}
-        </div>
-      </Card>
-
-      <PackageCreateModal open={showCreatePkg} onClose={() => { setShowCreatePkg(false); showMsg('✅ Paket berhasil ditambahkan'); }} />
 
       {/* ── Tryout Management Section ─────────────────────────── */}
       <Card className="mb-6">
