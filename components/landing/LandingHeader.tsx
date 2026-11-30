@@ -62,7 +62,7 @@ export function LandingHeader({ logoConfig }: { logoConfig: LogoConfig }) {
         "flex w-full items-center justify-between gap-3 border-b px-5 py-3 backdrop-blur-md backdrop-saturate-150 transition-colors duration-300 sm:px-6 lg:px-12",
         solid ? "border-border/70 bg-card/95 text-foreground shadow-sm" : "border-transparent bg-white/90 text-brand-dark",
       )}>
-        <Link href="/" aria-label="FIX ASN — Beranda" className="shrink-0 rounded-lg bg-white px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2">
+        <Link href="/" aria-label="Zona ASN Kesehatan — Beranda" className="shrink-0 rounded-lg bg-white px-2 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2">
           <Logo size="sm" cfg={logoConfig} />
         </Link>
 
@@ -105,7 +105,7 @@ export function LandingHeader({ logoConfig }: { logoConfig: LogoConfig }) {
             <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl" >
               <SheetHeader className="border-b p-6">
                 <SheetTitle><Logo size="sm" cfg={logoConfig} /></SheetTitle>
-                <SheetDescription>Persiapkan langkahmu bersama FIX ASN.</SheetDescription>
+                <SheetDescription>Persiapkan langkahmu bersama Zona ASN Kesehatan.</SheetDescription>
               </SheetHeader>
               <nav aria-label="Navigasi mobile" className="flex flex-col gap-1 px-4">
                 {NAV_ITEMS.map((item) => (

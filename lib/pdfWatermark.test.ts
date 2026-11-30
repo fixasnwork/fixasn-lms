@@ -4,7 +4,7 @@ import { compositeWatermark, WATERMARK_TEXT } from "./pdfWatermark";
 
 describe("pdfWatermark", () => {
   it("exports the static watermark text", () => {
-    expect(WATERMARK_TEXT).toBe("Copyright Fix ASN Property");
+    expect(WATERMARK_TEXT).toBe("Copyright Zona ASN Kesehatan Property");
   });
 
   it("returns a buffer of the same dimensions as the input", async () => {

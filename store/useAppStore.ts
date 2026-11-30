@@ -3,6 +3,7 @@
 // Backend-synced via Supabase API routes
 // ─────────────────────────────────────────────
 import { create } from "zustand";
+import { resolveBrandName } from "@/lib/brand";
 import type {
   Package,
   BankAccount,
@@ -81,7 +82,7 @@ interface AppState {
 }
 
 const defaultLogoConfig: LogoConfig = {
-  namaApp: "FIX ASN",
+  namaApp: "Zona ASN Kesehatan",
   tagline: "Sukses Lolos CPNS",
   warnaNama: "#1B3A6B",
   warnaTag: "#9A7000",
@@ -225,7 +226,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const data = await res.json();
       if (data.config) {
         // Merge DB config over defaults so empty DB doesn't wipe hero text/images
-        const merged = { ...defaultLogoConfig, ...data.config };
+        const merged = { ...defaultLogoConfig, ...data.config, namaApp: resolveBrandName(data.config.namaApp) };
         set({ logoConfig: merged });
 
         // Inject brand colors as CSS variables for runtime theming

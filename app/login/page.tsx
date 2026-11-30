@@ -19,7 +19,7 @@ function LoginShell({ children }: { children: ReactNode }) {
     <main className={styles.page}>
       <div className={styles.container}>
         <div className={styles.logo}>
-          <Link href="/" aria-label="Ke beranda FIX ASN" className={styles.logoLink}>
+          <Link href="/" aria-label="Ke beranda Zona ASN Kesehatan" className={styles.logoLink}>
             <Logo size="lg" cfg={fetchedLogoConfig ?? logoConfig} />
           </Link>
         </div>
@@ -115,7 +115,7 @@ function LoginForm() {
 
           <p className={styles.terms}>
             Dengan masuk, kamu menyetujui <strong>Syarat & Ketentuan</strong>{" "}
-            FIX ASN.
+            Zona ASN Kesehatan.
           </p>
           <div className={styles.footer}>
             {waLink ? (

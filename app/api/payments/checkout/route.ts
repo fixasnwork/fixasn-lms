@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
   if (!email) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const order = await createPaymentOrder(email, result.session.user?.name ?? 'Peserta FIX ASN', body?.packageId, body?.paymentMethod);
+    const order = await createPaymentOrder(email, result.session.user?.name ?? 'Peserta Zona ASN Kesehatan', body?.packageId, body?.paymentMethod);
     return NextResponse.json({ order: mapPaymentOrder(order) });
   } catch (error) {
     return NextResponse.json({ error: error instanceof PaymentError ? error.message : error instanceof SyntaxError ? 'Permintaan tidak valid.' : 'Checkout belum tersedia. Silakan coba lagi.' },

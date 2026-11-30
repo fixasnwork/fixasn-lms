@@ -851,7 +851,7 @@ function BrandColorsCard() {
   const themeDark = userDark ?? logoConfig?.themeDark ?? '#0C1E45';
 
   const presets = [
-    { name: 'FIX ASN Default', primary: '#1B3A6B', secondary: '#2563EB', dark: '#0C1E45' },
+    { name: 'Zona ASN Kesehatan Default', primary: '#1B3A6B', secondary: '#2563EB', dark: '#0C1E45' },
     { name: 'Hijau', primary: '#065F46', secondary: '#10B981', dark: '#022C22' },
     { name: 'Ungu', primary: '#5B21B6', secondary: '#8B5CF6', dark: '#2E1065' },
     { name: 'Merah', primary: '#991B1B', secondary: '#EF4444', dark: '#450A0A' },

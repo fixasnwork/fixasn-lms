@@ -60,7 +60,7 @@ export function TestimonialsSection({ logoConfig }: TestimonialsSectionProps) {
         <Dialog open={open} onOpenChange={setOpen}>
           <motion.div initial={{ opacity: 0, y: reducedMotion ? 0 : 20 }} whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }} transition={{ duration: reducedMotion ? 0 : 0.45, delay: reducedMotion ? 0 : 0.06 }}>
-            <Carousel opts={{ align: "start", loop: true, duration: reducedMotion ? 0 : 25 }} aria-label="Testimoni peserta FIX ASN" className="pb-14 sm:px-12 sm:pb-0">
+            <Carousel opts={{ align: "start", loop: true, duration: reducedMotion ? 0 : 25 }} aria-label="Testimoni peserta Zona ASN Kesehatan" className="pb-14 sm:px-12 sm:pb-0">
               <CarouselContent className="pb-4 pt-2">
                 {slides.map((testimonial, index) => (
                   <CarouselItem key={index} className="flex basis-[min(22rem,calc(100vw-4rem))]">
@@ -98,7 +98,7 @@ export function TestimonialsSection({ logoConfig }: TestimonialsSectionProps) {
                   <p className="mt-1 break-words text-sm text-muted-foreground">ASN {selected.role}</p>
                 </div>
               </div>
-              <DialogDescription className="sr-only">Testimoni lengkap peserta FIX ASN.</DialogDescription>
+              <DialogDescription className="sr-only">Testimoni lengkap peserta Zona ASN Kesehatan.</DialogDescription>
             </DialogHeader>
             <div className="flex items-center justify-between gap-4">
               <Quote aria-hidden="true" className="size-8 text-primary/50" />

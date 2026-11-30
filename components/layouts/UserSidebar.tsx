@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useNavGuardStore } from "@/store/useNavGuardStore";
-import { Modal, Button } from "@/components/ui";
+import { Modal, Button, Logo } from "@/components/ui";
 import { Menu } from "@base-ui/react/menu";
 import { LayoutDashboard, ClipboardList, ShoppingBag, ReceiptText, PlaySquare, Trophy, UserRound, LogOut, Ellipsis, ChevronsUpDown } from "lucide-react";
 import { Sidebar, SidebarHeader, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarTrigger } from "@/components/shadcn/sidebar";
@@ -100,8 +100,8 @@ export default function UserSidebar() {
     <>
       <Sidebar collapsible="icon" className="border-slate-200/70 [&_[data-slot=sidebar-inner]]:bg-white">
         <SidebarHeader className="gap-3 px-4 pb-5 pt-6 group-data-[collapsible=icon]:px-2">
-          <button onClick={() => handleNav("home")} aria-label="FIX ASN — Dashboard" className="flex h-10 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand">
-            <Image src="/logo_with_text.png" alt="FIX ASN" width={144} height={36} className="h-9 w-auto group-data-[collapsible=icon]:hidden" />
+          <button onClick={() => handleNav("home")} aria-label="Zona ASN Kesehatan — Dashboard" className="flex h-10 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <Logo size="sm" className="group-data-[collapsible=icon]:hidden" />
             <Image src="/logo_only.png" alt="" width={32} height={32} className="mx-auto hidden size-8 object-contain group-data-[collapsible=icon]:block" />
           </button>
           <div className="flex items-center justify-between group-data-[collapsible=icon]:justify-center">

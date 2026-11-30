@@ -74,7 +74,7 @@ export function HeroSection({ logoConfig }: { logoConfig: LogoConfig }) {
             <div aria-hidden="true" className="pointer-events-none absolute left-[12%] top-0 size-4 rounded-full bg-yellow-400" />
             <div className="relative aspect-square">
               <Image src={errorUrl === imageUrl ? HERO_FALLBACK : imageUrl}
-                alt={logoConfig.heroCaption || "Persiapan CPNS bersama FIX ASN"} fill
+                alt={logoConfig.heroCaption || "Persiapan CPNS bersama Zona ASN Kesehatan"} fill
                 sizes="(max-width: 639px) min(344px, calc(100vw - 80px)), (max-width: 767px) 384px, (max-width: 1023px) min(384px, calc(50vw - 108px)), min(448px, calc(50vw - 144px))"
                 className="object-contain" loading="eager" fetchPriority="high" onError={() => setErrorUrl(imageUrl)} />
             </div>

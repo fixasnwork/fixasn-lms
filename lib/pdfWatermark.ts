@@ -1,13 +1,13 @@
 // ─────────────────────────────────────────────
 // pdfWatermark
 // Server-side image compositing using sharp. The overlay is the static
-// string "Copyright Fix ASN Property", tiled across the page at 30°
+// string "Copyright Zona ASN Kesehatan Property", tiled across the page at 30°
 // rotation, ~10% opacity. Because the overlay is identical for every
 // request, the output can be aggressively cached.
 // ─────────────────────────────────────────────
 import sharp from "sharp";
 
-export const WATERMARK_TEXT = "Copyright Fix ASN Property";
+export const WATERMARK_TEXT = "Copyright Zona ASN Kesehatan Property";
 
 /**
  * Build a transparent SVG with tiled, rotated text. The SVG is sized

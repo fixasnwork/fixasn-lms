@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { resolveBrandName } from '@/lib/brand';
 import type { AttemptAnswer, Payment, Tryout, Package, BankAccount, LogoConfig, Question } from '@/lib/types';
 
 /* ── Tryouts ───────────────────────────────────────────────────── */
@@ -342,7 +343,7 @@ export function useBanks() {
 
 /* ── Logo Config ───────────────────────────────────────────────── */
 const DEFAULT_LOGO_CONFIG: LogoConfig = {
-  namaApp: 'FIX ASN',
+  namaApp: 'Zona ASN Kesehatan',
   tagline: 'Sukses Lolos CPNS',
   warnaNama: '#1B3A6B',
   warnaTag: '#9A7000',
@@ -393,7 +394,7 @@ export function useLogoConfig() {
       const res = await fetch('/api/logo-config');
       if (!res.ok) throw new Error('Failed to fetch logo config');
       const data = await res.json();
-      return { ...DEFAULT_LOGO_CONFIG, ...data.config } as LogoConfig;
+      return { ...DEFAULT_LOGO_CONFIG, ...data.config, namaApp: resolveBrandName(data.config?.namaApp) } as LogoConfig;
     },
     staleTime: 10 * 60_000,
   });

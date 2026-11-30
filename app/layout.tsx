@@ -16,7 +16,7 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "FIX ASN - Sukses Lolos CPNS",
+  title: "Zona ASN Kesehatan - Sukses Lolos CPNS",
   description:
     "Platform Tryout CPNS Terpercaya - 110 soal, timer 100 menit, sistem skoring TWK+TIU+TKP",
   icons: {

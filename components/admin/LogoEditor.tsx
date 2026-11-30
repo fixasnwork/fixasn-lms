@@ -35,7 +35,7 @@ export default function LogoEditor({ logoConfig, setLogoConfig, onSave }: LogoEd
   };
 
   const presets = [
-    { name: 'FIX ASN', tag: 'Sukses Loloscpns', c1: '#1B3A6B', c2: '#F5C518' },
+    { name: 'Zona ASN Kesehatan', tag: 'Sukses Loloscpns', c1: '#1B3A6B', c2: '#F5C518' },
     { name: 'Latihan Soal', tag: 'Belajar smarter', c1: '#065F46', c2: '#34D399' },
     { name: 'Tryout Pro', tag: 'SKD Experts', c1: '#7C3AED', c2: '#F5C518' },
   ];

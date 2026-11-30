@@ -27,7 +27,7 @@ export function CTASection({ logoConfig }: CTASectionProps) {
           <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-lg border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-sm font-medium text-primary-foreground">
-                <Trophy className="size-4" aria-hidden="true" /> Bersama FIX ASN
+                <Trophy className="size-4" aria-hidden="true" /> Bersama Zona ASN Kesehatan
               </span>
               <h2 id="cta-title" className="mt-4 text-3xl font-semibold leading-tight tracking-tight text-balance text-primary-foreground md:text-4xl">{logoConfig.ctaTitle}</h2>
               <p className="mt-3 text-base leading-7 text-primary-foreground/80">{logoConfig.ctaSubtitle || "Bergabung sekarang, mulai tryout hari ini juga!"}</p>
@@ -66,10 +66,10 @@ export function Footer({ logoConfig }: { logoConfig: LogoConfig }) {
     <footer id="kontak" className="scroll-mt-24 border-t border-border bg-background">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-start">
         <div className="flex flex-col gap-6">
-          <Link href="/" aria-label="FIX ASN — Beranda" className="w-fit rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <Link href="/" aria-label="Zona ASN Kesehatan — Beranda" className="w-fit rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
             <Logo size="lg" cfg={logoConfig} />
           </Link>
-          <p className="max-w-sm text-sm leading-7 text-muted-foreground">Sukses Lolos CPNS Indonesia bersama FIX ASN.</p>
+          <p className="max-w-sm text-sm leading-7 text-muted-foreground">Sukses Lolos CPNS Indonesia bersama Zona ASN Kesehatan.</p>
           {(email || waLink) && (
             <div className="flex flex-col gap-3 text-sm text-muted-foreground">
               {email && (
@@ -89,7 +89,7 @@ export function Footer({ logoConfig }: { logoConfig: LogoConfig }) {
         </div>
 
         <div className="flex flex-col gap-5 lg:items-end">
-          <h2 className="text-sm font-semibold tracking-wide text-primary">Jelajahi FIX ASN</h2>
+          <h2 className="text-sm font-semibold tracking-wide text-primary">Jelajahi Zona ASN Kesehatan</h2>
           <nav aria-label="Navigasi footer" className="grid gap-x-8 gap-y-3 text-sm text-muted-foreground sm:grid-cols-2 lg:text-right">
             {navigation.map((item) => (
               <Link key={item.href} href={item.href} className="inline-flex items-center gap-2 rounded-sm transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring lg:justify-end">
@@ -102,7 +102,7 @@ export function Footer({ logoConfig }: { logoConfig: LogoConfig }) {
 
       <div className="border-t border-border/70">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} FIX ASN. All rights reserved.</p>
+          <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} Zona ASN Kesehatan. All rights reserved.</p>
           {/* <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
             <span>Developed with</span>
             <Heart className="size-3.5 fill-primary text-primary" aria-hidden="true" />
