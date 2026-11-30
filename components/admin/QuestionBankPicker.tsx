@@ -2,7 +2,8 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
-import { Button, Modal } from '@/components/ui';
+import { Button } from '@/components/shadcn/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog';
 import { usePositions } from '@/hooks/usePositions';
 import { useQuestionTopics } from '@/hooks/useQuestionTopics';
 import { useAttachQuestions, useQuestionBank } from '@/hooks/useQuestionBank';
@@ -37,16 +38,9 @@ export default function QuestionBankPicker({ tryoutId, tryoutName, tryoutType = 
   }
 
   return (
-    <Modal open title="Pilih dari Bank Soal" width={820} onClose={() => { if (!attach.isPending) onClose(); }}
-      footer={<>
-        {attach.isError && <p role="alert" className="mb-3 text-sm text-red-700">{attach.error.message}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" disabled={selected.size === 0 || attach.isPending} onClick={() => setSelected(new Set())}>Kosongkan Pilihan</Button>
-          <Button disabled={selected.size === 0 || attach.isPending || bank.isError} onClick={() => attach.mutate([...selected], { onSuccess: ({ addedCount }) => onAttached(addedCount) })}>
-            {attach.isPending ? 'Menambahkan...' : `Tambahkan ${selected.size} Soal`}
-          </Button>
-        </div>
-      </>}>
+    <Dialog open onOpenChange={(open) => { if (!open && !attach.isPending) onClose(); }}>
+      <DialogContent overlayClassName="bg-black/40 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none" className="max-h-[90dvh] overflow-y-auto rounded-2xl ring-0 sm:max-w-3xl" showCloseButton={!attach.isPending}>
+        <DialogHeader><DialogTitle>Pilih dari Bank Soal</DialogTitle><DialogDescription>Pilih soal bersama yang akan ditambahkan ke tryout.</DialogDescription></DialogHeader>
       <p className="mb-2 text-sm text-gray-600">Tambahkan soal ke <strong>{tryoutName}</strong>. Soal yang sudah ada di tryout ini tidak ditampilkan.</p>
       <p className="mb-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Soal digunakan bersama. Perubahan isi soal berlaku di semua tryout yang menggunakannya. Menghapus soal dari tryout hanya melepas tautannya.</p>
       <fieldset disabled={attach.isPending} className="min-w-0 space-y-4">
@@ -123,6 +117,16 @@ export default function QuestionBankPicker({ tryoutId, tryoutName, tryoutType = 
             </div>
           </>}
       </fieldset>
-    </Modal>
+      <DialogFooter className="block">
+        {attach.isError && <p role="alert" className="mb-3 text-sm text-red-700">{attach.error.message}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" disabled={selected.size === 0 || attach.isPending} onClick={() => setSelected(new Set())}>Kosongkan Pilihan</Button>
+          <Button disabled={selected.size === 0 || attach.isPending || bank.isError} onClick={() => attach.mutate([...selected], { onSuccess: ({ addedCount }) => onAttached(addedCount) })}>
+            {attach.isPending ? 'Menambahkan...' : `Tambahkan ${selected.size} Soal`}
+          </Button>
+        </div>
+      </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

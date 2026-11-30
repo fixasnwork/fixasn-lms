@@ -517,7 +517,7 @@ export function useCreateTryout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { name: string; type?: 'SKD' | 'SKB'; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { name: string; type?: 'SKD' | 'SKB'; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string | null; endDate?: string | null }) => {
       const res = await fetch('/api/tryouts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -539,7 +539,7 @@ export function useUpdateTryout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { id: number; name?: string; type?: 'SKD' | 'SKB'; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { id: number; name?: string; type?: 'SKD' | 'SKB'; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string | null; endDate?: string | null }) => {
       const { id, ...body } = data;
       const res = await fetch(`/api/tryouts/${id}`, {
         method: 'PUT',

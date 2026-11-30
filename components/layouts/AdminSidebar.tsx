@@ -26,6 +26,7 @@ export default function AdminSidebar() {
     { id: 'soal', icon: '📝', label: 'Bank Soal' },
     { id: 'payments', icon: '💳', label: 'Pembayaran' },
     { id: 'packages', icon: '📦', label: 'Paket' },
+    { id: 'tryouts', icon: '🎯', label: 'Tryout' },
     { id: 'settings', icon: '⚙️', label: 'Pengaturan' },
     { id: 'video', icon: '🎬', label: 'Video Belajar' },
     { id: 'landing', icon: '🌐', label: 'Landing Page' },
