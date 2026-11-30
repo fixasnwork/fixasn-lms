@@ -41,6 +41,7 @@ export default async function AdminLayout({
           id: p.id,
           name: p.name,
           description: p.description,
+          benefits: p.benefits,
           price: p.price,
           isTrial: p.isTrial,
           // Coerce at the boundary — mirrors app/api/packages/route.ts mapper.

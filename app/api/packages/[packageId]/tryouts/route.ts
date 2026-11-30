@@ -17,6 +17,7 @@ function mapTryout(t: {
   isTrial: boolean;
   sortOrder: number;
   durationMin: number;
+  type?: string; positionId?: number | null; position?: {name: string} | null;
   startDate: Date | null;
   endDate: Date | null;
   createdAt: Date;
@@ -26,6 +27,7 @@ function mapTryout(t: {
   return {
     id: t.id,
     name: t.name,
+    type: t.type === 'SKB' ? 'SKB' : 'SKD', positionId: t.positionId, positionName: t.position?.name ?? null,
     isTrial: t.isTrial,
     sortOrder: t.sortOrder,
     durationMin: t.durationMin,
@@ -61,7 +63,7 @@ export async function GET(
       deletedAt: null,
     },
     orderBy: { sortOrder: 'asc' as const },
-    include: { _count: { select: { tryoutQuestions: true } } },
+    include: { position: true, _count: { select: { tryoutQuestions: true } } },
   });
 
   return NextResponse.json({ tryouts: tryouts.map(mapTryout) });
@@ -129,7 +131,7 @@ export async function PUT(
         deletedAt: null,
       },
       orderBy: { sortOrder: 'asc' as const },
-      include: { _count: { select: { tryoutQuestions: true } } },
+      include: { position: true, _count: { select: { tryoutQuestions: true } } },
     });
 
     return NextResponse.json({ success: true, tryouts: tryouts.map(mapTryout), tryoutCount: tryoutIds.length });

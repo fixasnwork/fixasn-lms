@@ -12,7 +12,7 @@ import { Highlight } from "./Highlight";
 
 const CATEGORIES = [
   { value: "all", label: "Semua", icon: LayoutGrid },
-  { value: "tryout", label: "Tryout SKD", icon: ClipboardList },
+  { value: "tryout", label: "Tryout", icon: ClipboardList },
   { value: "video", label: "Video Pembelajaran", icon: PlayCircle },
 ] as const;
 
@@ -24,6 +24,7 @@ interface PackagesSectionProps {
   onRegister?: () => void;
   variant?: "landing" | "dashboard";
   renderPackage?: (pkg: Package) => ReactNode;
+  ownedPackageIds?: number[];
 }
 
 function hasTryouts(pkg: Package) {
@@ -44,11 +45,11 @@ function getGridColumns() {
 
 function getServerGridColumns() { return 1; }
 
-export function PackagesSection({ packages, isLoading = false, isError = false, logoConfig, onRegister, variant = "landing", renderPackage }: PackagesSectionProps) {
+export function PackagesSection({ packages, isLoading = false, isError = false, logoConfig, onRegister, variant = "landing", renderPackage, ownedPackageIds = [] }: PackagesSectionProps) {
   const [activeTab, setActiveTab] = useState("all");
   const reducedMotion = useReducedMotion();
   const columns = useSyncExternalStore(subscribeToGridWidth, getGridColumns, getServerGridColumns);
-  const available = packages.filter((pkg) => isPackageAvailable(pkg))
+  const available = packages.filter((pkg) => ownedPackageIds.includes(pkg.id) || isPackageAvailable(pkg))
     .sort((a, b) => Number(b.isTrial) - Number(a.isTrial));
   const filtered = available.filter((pkg) => activeTab === "all" || (activeTab === "video" ? pkg.includesVideoPembelajaran : hasTryouts(pkg)));
   const shown = filtered;

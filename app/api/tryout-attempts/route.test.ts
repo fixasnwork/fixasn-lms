@@ -2,16 +2,26 @@ vi.mock('@/lib/routeAuth', () => ({ requireActiveSession: vi.fn().mockResolvedVa
 vi.mock('@/lib/packageAccessServer', () => ({ hasTryoutAccess: vi.fn().mockResolvedValue(true) }));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+vi.mock('@/lib/tryoutSnapshot', () => ({
+  snapshotInclude: {}, snapshotJson: (value: unknown) => value,
+  makeTryoutSnapshot: () => ({ snapshotVersion: 1, questions: [{ options: Array(5).fill({}) }] }),
+  lockSnapshotQuestions: vi.fn(), snapshotScoreError: () => null,
+}));
+function createDb() {
+  const db = {
+    tryout: { findUnique: mockFindUnique, findUniqueOrThrow: mockFindUnique },
+    tryoutAttempt: { create: mockCreate }, $queryRaw: vi.fn(),
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(db)),
+  };
+  return db;
+}
 
 // Prisma mock — controlled per test
 const mockFindUnique = vi.fn();
 const mockCreate = vi.fn();
 
 vi.mock('@/lib/prisma', () => ({
-  default: {
-    tryout: { findUnique: mockFindUnique },
-    tryoutAttempt: { create: mockCreate },
-  },
+  default: createDb(),
 }));
 
 // Helper to build a POST NextRequest
@@ -80,10 +90,7 @@ describe('POST /api/tryout-attempts — availability gate', () => {
     mockCreate.mockResolvedValue(MOCK_ATTEMPT);
     vi.resetModules();
     vi.doMock('@/lib/prisma', () => ({
-      default: {
-        tryout: { findUnique: mockFindUnique },
-        tryoutAttempt: { create: mockCreate },
-      },
+      default: createDb(),
     }));
     const mod = await import('./route');
     POST = mod.POST;

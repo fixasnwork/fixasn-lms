@@ -1,71 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { questionPositionCreate, validateQuestionPositions } from '@/lib/questionAdmin';
+import { getScore } from '@/lib/scoring';
 import { requireAdmin } from '@/lib/adminAuth';
 import type { Question } from '@/lib/types';
-import { isValidOptionWeight } from '@/lib/questionWeights';
+import { normalizeOptions, validateQuestion, type AdminQuestionInput as QuestionInput } from '@/lib/questionValidation';
 import { validateQuestionTopic } from '@/lib/questionTopics';
-
-interface QuestionOptionInput {
-  optionIndex?: number;
-  optionText?: string | null;
-  optionImage?: string | null;
-  tkpValue?: number | null;
-}
-
-interface QuestionInput {
-  category?: string;
-  topicId?: number | null;
-  question?: string;
-  questionImage?: string | null;
-  correctAnswer?: number | null;
-  explanation?: string | null;
-  explanationImage?: string | null;
-  options?: QuestionOptionInput[];
-}
 
 function parseTryoutId(value: string): number | null {
   const tryoutId = Number(value);
   return Number.isInteger(tryoutId) && tryoutId > 0 ? tryoutId : null;
-}
-
-function normalizeOptions(body: QuestionInput): QuestionOptionInput[] {
-  return (body.options ?? [])
-    .slice(0, 5)
-    .map((option, index) => ({
-      optionIndex: Number.isInteger(option.optionIndex) ? option.optionIndex : index,
-      optionText: option.optionText?.trim() ? option.optionText : null,
-      optionImage: option.optionImage || null,
-      tkpValue: option.tkpValue ?? null,
-    }))
-    .filter((option) => option.optionText || option.optionImage);
-}
-
-function validateQuestion(body: QuestionInput) {
-  const category = body.category ?? 'TWK';
-  if (!['TWK', 'TIU', 'TKP'].includes(category)) {
-    return 'category must be TWK, TIU, or TKP';
-  }
-
-  if (!body.question?.trim() && !body.questionImage) {
-    return 'Question text or image is required';
-  }
-
-  if (normalizeOptions(body).length < 2) {
-    return 'At least two options are required';
-  }
-
-  if (normalizeOptions(body).some((option) => option.tkpValue != null && !isValidOptionWeight(option.tkpValue))) {
-    return 'Bobot jawaban harus bilangan bulat antara 0 dan 2147483647';
-  }
-
-  if (category !== 'TKP') {
-    const correctAnswer = Number(body.correctAnswer);
-    if (!Number.isInteger(correctAnswer) || correctAnswer < 0 || correctAnswer > 4) {
-      return 'correctAnswer must be between 0 and 4';
-    }
-  }
-
-  return null;
 }
 
 function mapQuestion(row: {
@@ -97,6 +41,8 @@ function mapQuestion(row: {
     correctAnswer: row.correctAnswer,
     explanation: row.explanation,
     explanationImage: row.explanationImage,
+    usages: (row as typeof row & { usages?: Question['usages'] }).usages,
+    positionIds: (row as typeof row & { positions?: { positionId: number }[] }).positions?.map((link) => link.positionId) ?? [],
     options: row.options.map((option) => ({
       id: option.id,
       questionId: option.questionId,
@@ -128,7 +74,7 @@ export async function GET(
   try {
     const tryout = await prisma.tryout.findUnique({
       where: { id: tryoutId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!tryout) {
       return NextResponse.json({ error: 'Tryout not found' }, { status: 404 });
@@ -142,6 +88,7 @@ export async function GET(
           include: {
             question: {
               include: {
+                positions: true,
                 options: { orderBy: { optionIndex: 'asc' as const } },
               },
             },
@@ -156,7 +103,11 @@ export async function GET(
 
     const questions = tryoutWithQuestions.tryoutQuestions
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((tq) => mapQuestion(tq.question));
+      .map((tq) => {
+        const question = mapQuestion(tq.question);
+        const optionWeights = tq.optionWeights.length === 5 ? tq.optionWeights : question.options.map((_, i) => tryout.type === 'SKB' ? (i === question.correctAnswer ? 5 : 0) : getScore(question, i));
+        return { ...question, optionWeights, options: question.options.map((option, i) => ({ ...option, tkpValue: optionWeights[i] })) };
+      });
 
     return NextResponse.json({ questions });
   } catch (error) {
@@ -185,27 +136,34 @@ export async function POST(
       return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
+    const positionError = await validateQuestionPositions(body);
+    if (positionError) return NextResponse.json({ error: positionError }, { status: 400 });
     const topicError = await validateQuestionTopic(body.topicId, body.category ?? 'TWK');
     if (topicError) return NextResponse.json({ error: topicError }, { status: 400 });
 
     const tryout = await prisma.tryout.findUnique({
       where: { id: tryoutId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!tryout) {
       return NextResponse.json({ error: 'Tryout not found' }, { status: 404 });
     }
 
+    if (tryout.type === 'SKB' && body.correctAnswer == null) return NextResponse.json({ error: 'Soal SKB wajib memiliki kunci jawaban.' }, { status: 400 });
+    if (tryout.type === 'SKD' && body.category === 'SKB') return NextResponse.json({ error: 'Soal SKD wajib berkategori TWK/TIU/TKP.' }, { status: 400 });
     const options = normalizeOptions(body);
 
     const question = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tryouts WHERE id = ${tryoutId} FOR UPDATE`;
       const created = await tx.question.create({
         data: {
           category: body.category ?? 'TWK',
+          usages: body.usages ?? (body.category === 'SKB' ? ['SKB'] : ['SKD']),
+          positions: questionPositionCreate(body),
           topicId: body.topicId ?? null,
           question: body.question ?? '',
           questionImage: body.questionImage || null,
-          correctAnswer: body.category === 'TKP' ? null : Number(body.correctAnswer),
+          correctAnswer: body.correctAnswer ?? null,
           explanation: body.explanation || null,
           explanationImage: body.explanationImage || null,
           options: {
@@ -217,7 +175,7 @@ export async function POST(
             })),
           },
         },
-        include: { options: { orderBy: { optionIndex: 'asc' } } },
+        include: { positions: true, options: { orderBy: { optionIndex: 'asc' } } },
       });
 
       const lastLink = await tx.tryoutQuestion.findFirst({
@@ -230,6 +188,7 @@ export async function POST(
         data: {
           tryoutId,
           questionId: created.id,
+          optionWeights: body.optionWeights ?? options.map((option, index) => option.tkpValue ?? (index === body.correctAnswer ? (tryout.type === 'SKB' ? 5 : 1) : 0)),
           sortOrder: (lastLink?.sortOrder ?? 0) + 1,
         },
       });

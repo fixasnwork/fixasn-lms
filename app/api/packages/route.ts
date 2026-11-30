@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
+import { validBenefits } from '@/lib/packageBenefits';
 import { isAccessDuration } from '@/lib/packageAccess';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export interface PackageResponse {
   id: number;
   name: string;
   description: string;
+  benefits?: string[];
   price: number;
   isTrial: boolean;
   includesVideoPembelajaran: boolean;
@@ -28,6 +30,7 @@ function mapPackage(pkg: {
   id: number;
   name: string;
   description: string;
+  benefits?: string[];
   price: number;
   isTrial: boolean;
   includesVideoPembelajaran: boolean | null;
@@ -42,6 +45,7 @@ function mapPackage(pkg: {
     id: pkg.id,
     name: pkg.name,
     description: pkg.description,
+    benefits: pkg.benefits ?? [],
     price: pkg.price,
     isTrial: pkg.isTrial,
     // Coerce at the API boundary: pre-migration rows may have NULL despite
@@ -69,6 +73,7 @@ export async function GET() {
       id: pkg.id,
       name: pkg.name,
       description: pkg.description,
+    benefits: pkg.benefits ?? [],
       price: pkg.price,
       isTrial: pkg.isTrial,
       includesVideoPembelajaran: pkg.includesVideoPembelajaran,
@@ -93,6 +98,8 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
+    if (body.benefits !== undefined && !validBenefits(body.benefits)) return NextResponse.json({ error: 'Isi maksimal 50 benefit, masing-masing 1-300 karakter.' }, { status: 400 });
+    const benefits = body.benefits?.map((item: string) => item.trim());
     const name = String(body.name ?? '').trim();
     const price = Number(body.price) || 0;
     const description = String(body.description ?? '').trim();
@@ -124,7 +131,7 @@ export async function POST(request: NextRequest) {
     }
 
     const pkg = await prisma.package.create({
-      data: { name, description, price, isTrial, includesVideoPembelajaran, accessDurationMonths, startDate, endDate, tryoutCount: 0 },
+      data: { name, description, benefits: benefits ?? [], price, isTrial, includesVideoPembelajaran, accessDurationMonths, startDate, endDate, tryoutCount: 0 },
     });
 
     return NextResponse.json({ success: true, package: mapPackage({ ...pkg, tryoutCount: 0 }) }, { status: 201 });

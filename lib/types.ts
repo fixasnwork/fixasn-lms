@@ -7,7 +7,10 @@
 // ─────────────────────────────────────────────
 
 // ── Categories ────────────────────────────────
-export type QuestionCategory = "TWK" | "TIU" | "TKP";
+/** SKB is the internal ungrouped category; it is hidden in the participant player. */
+export type QuestionCategory = "TWK" | "TIU" | "TKP" | "SKB";
+export type TryoutType = "SKD" | "SKB";
+export interface Position { id: number; name: string; isActive: boolean }
 export type VideoCategory = "TWK" | "TIU" | "TKP";
 
 export interface QuestionTopic {
@@ -20,6 +23,11 @@ export interface QuestionTopic {
 export interface Question {
   id: number;
   category: QuestionCategory;
+  sourceCategory?: QuestionCategory;
+  usages?: TryoutType[];
+  positionIds?: number[];
+  /** Effective scores on the tryout link; independent of the shared question. */
+  optionWeights?: number[];
   /** Null for legacy/unassigned questions. */
   topicId?: number | null;
   /** Topic display name resolved by the authenticated attempt endpoint. */
@@ -75,6 +83,9 @@ export interface QuestionInput {
 export interface Tryout {
   id: number;
   name: string;
+  type?: TryoutType;
+  positionId?: number | null;
+  positionName?: string | null;
   isTrial: boolean;
   sortOrder: number;
   durationMin: number;
@@ -102,6 +113,7 @@ export interface PackageTryout {
 
 // ── Packages ──────────────────────────────────
 export interface Package {
+  benefits?: string[];
   accessDurationMonths?: number;
   id: number;
   name: string;

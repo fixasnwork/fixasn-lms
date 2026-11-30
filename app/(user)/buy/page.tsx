@@ -44,6 +44,7 @@ export default function BuyPage() {
       isError={packagesQuery.isError || paymentsQuery.isError || ordersQuery.isError}
       logoConfig={{ paketTitle: "Beli Paket", paketSubtitle: "Pilih paket yang sesuai kebutuhanmu dan lanjutkan belajar dari paket yang sudah aktif." }}
       renderPackage={renderPackage}
+      ownedPackageIds={[...activeIds]}
     />
   );
 }

@@ -31,6 +31,7 @@ export async function getRankingData(since?: Date): Promise<RankingEntry[]> {
 	const attempts = await prisma.tryoutAttempt.findMany({
 		where: {
 			deletedAt: null,
+			type: "SKD",
 			...(since && { createdAt: { gte: since } }),
 		},
 		select: {
@@ -208,6 +209,7 @@ export async function getUserRank(
 	const attempts = await prisma.tryoutAttempt.findMany({
 		where: {
 			deletedAt: null,
+			type: "SKD",
 			...(since && { createdAt: { gte: since } }),
 		},
 		select: {
@@ -289,6 +291,7 @@ export async function getTryoutRanking(
 		where: {
 			tryoutId,
 			deletedAt: null,
+			type: "SKD",
 			finishedAt: { not: null, ...(since && { gte: since }) },
 		},
 		select: {
@@ -390,6 +393,7 @@ export async function getUserTryoutRank(
 		where: {
 			tryoutId,
 			deletedAt: null,
+			type: "SKD",
 			finishedAt: { not: null, ...(since && { gte: since }) },
 		},
 		select: {

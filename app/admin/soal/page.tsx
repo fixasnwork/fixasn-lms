@@ -7,7 +7,9 @@ import type { Question, QuestionCategory, Tryout } from "@/lib/types";
 import { Button, Card, Modal } from "@/components/ui";
 import SoalTable from "@/components/admin/SoalTable";
 import ImageUpload from "@/components/admin/ImageUpload";
-import { defaultOptionWeights, isValidOptionWeight } from "@/lib/questionWeights";
+import { usePositions } from "@/hooks/usePositions";
+import { validateQuestion } from "@/lib/questionValidation";
+import { defaultOptionWeights } from "@/lib/questionWeights";
 import { getScore } from "@/lib/scoring";
 import { useQuestionTopics } from "@/hooks/useQuestionTopics";
 import QuestionTopicManager from "@/components/admin/QuestionTopicManager";
@@ -22,6 +24,8 @@ import {
 
 interface SoalFormState {
   category: QuestionCategory;
+  usages: ("SKD" | "SKB")[];
+  positionIds: number[];
   topicId: number | null;
   question: string;
   questionImage: string;
@@ -38,16 +42,17 @@ interface TopicOption {
   label: string;
 }
 
-function emptyForm(): SoalFormState {
+function emptyForm(skb = false): SoalFormState {
   return {
-    category: "TWK",
+    category: skb ? "SKB" : "TWK",
+    usages: skb ? ["SKB"] : ["SKD"], positionIds: [],
     topicId: null,
     question: "",
     questionImage: "",
     opts: ["", "", "", "", ""],
     optImgs: ["", "", "", "", ""],
     correctAnswer: 0,
-    tkpValues: defaultOptionWeights("TWK"),
+    tkpValues: defaultOptionWeights(skb ? "SKB" : "TWK"),
     explanation: "",
     explanationImg: "",
   };
@@ -56,10 +61,11 @@ function emptyForm(): SoalFormState {
 function questionPayload(form: SoalFormState) {
   return {
     category: form.category,
+    usages: form.usages, positionIds: form.positionIds, optionWeights: form.tkpValues,
     topicId: form.topicId,
     question: form.question,
     questionImage: form.questionImage || null,
-    correctAnswer: form.category === "TKP" ? null : form.correctAnswer,
+    correctAnswer: form.category === "TKP" && !form.usages.includes("SKB") ? null : form.correctAnswer,
     explanation: form.explanation || null,
     explanationImage: form.explanationImg || null,
     options: form.opts.map((text, index) => ({
@@ -73,10 +79,13 @@ function questionPayload(form: SoalFormState) {
 
 export default function SoalPage() {
   const queryClient = useQueryClient();
+  const positionsQuery = usePositions();
   const topicsQuery = useQuestionTopics();
   const topics = topicsQuery.data ?? [];
   const [showTopicManager, setShowTopicManager] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<QuestionCategory | "all">("all");
+  const [usageFilter, setUsageFilter] = useState("all");
+  const [positionFilter, setPositionFilter] = useState("all");
   const [topicFilter, setTopicFilter] = useState("all");
   const {
     data: packages = [],
@@ -121,7 +130,7 @@ export default function SoalPage() {
 
   const currentBank =
     activePkgTab && activePkgTab !== "trial"
-      ? paidPackageBanks[String(activePkgTab)] || []
+      ? activePkgTab === "all" ? allTryouts : paidPackageBanks[String(activePkgTab)] || []
       : trialTryouts;
 
   const currentTab =
@@ -142,7 +151,7 @@ export default function SoalPage() {
   );
 
   const currentQ = currentTryoutWithQuestions?.questions || [];
-  const filterTopics = topics.filter((topic) => categoryFilter === "all" || topic.category === categoryFilter);
+  const filterTopics = topics.filter((topic) => categoryFilter === "all" || topic.category === "SKB" || topic.category === categoryFilter);
   const effectiveTopicFilter = topicFilter === "unassigned" || filterTopics.some((topic) => String(topic.id) === topicFilter) ? topicFilter : "all";
   const topicFilterOptions: TopicOption[] = [
     { value: "all", label: "Semua topik" },
@@ -151,12 +160,14 @@ export default function SoalPage() {
   ];
   const formTopicOptions: TopicOption[] = [
     { value: "", label: "Belum ditentukan" },
-    ...topics.filter((topic) => topic.category === soalForm.category).map((topic) => ({ value: String(topic.id), label: topic.name })),
+    ...topics.filter((topic) => soalForm.category === "SKB" || topic.category === "SKB" || topic.category === soalForm.category).map((topic) => ({ value: String(topic.id), label: topic.name })),
   ];
   if (soalForm.topicId != null && !formTopicOptions.some((option) => option.value === String(soalForm.topicId))) {
     formTopicOptions.push({ value: String(soalForm.topicId), label: "Topik tidak tersedia — pilih ulang" });
   }
   const filteredQuestions = currentQ.filter((question) =>
+    (usageFilter === "all" || (question.usages ?? ["SKD"]).includes(usageFilter as "SKD" | "SKB")) &&
+    (positionFilter === "all" || question.positionIds?.includes(Number(positionFilter))) &&
     (categoryFilter === "all" || question.category === categoryFilter) &&
     (effectiveTopicFilter === "all" || (effectiveTopicFilter === "unassigned" ? question.topicId == null : String(question.topicId) === effectiveTopicFilter)),
   );
@@ -170,6 +181,7 @@ export default function SoalPage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["tryouts"] }),
       queryClient.invalidateQueries({ queryKey: ["all-tryouts"] }),
+      queryClient.invalidateQueries({ queryKey: ["package-tryouts"] }),
       queryClient.invalidateQueries({ queryKey: ["question-bank"] }),
       queryClient.invalidateQueries({
         queryKey: ["tryout-questions"],
@@ -244,7 +256,7 @@ export default function SoalPage() {
   });
 
   const openAddSoal = () => {
-    setSoalForm(emptyForm());
+    setSoalForm(emptyForm(currentTryout?.type === "SKB"));
     setEditSoal(null);
     setShowAddSoal(true);
   };
@@ -252,6 +264,7 @@ export default function SoalPage() {
   const openEditSoal = (q: Question) => {
     setSoalForm({
       category: q.category,
+      usages: q.usages ?? ["SKD"], positionIds: q.positionIds ?? [],
       topicId: q.topicId ?? null,
       question: q.question,
       questionImage: q.questionImage || "",
@@ -276,23 +289,9 @@ export default function SoalPage() {
   };
 
   const saveSoal = () => {
-    if (!soalForm.question.trim() && !soalForm.questionImage) {
-      alert("Pertanyaan tidak boleh kosong!");
-      return;
-    }
-
-    const filledOpts = soalForm.opts.filter((option, index) => {
-      return option.trim().length > 0 || Boolean(soalForm.optImgs[index]);
-    });
-    if (filledOpts.length < 2) {
-      alert("Isi minimal 2 pilihan jawaban (A dan B)!");
-      return;
-    }
-
-    if (soalForm.tkpValues.some((value) => !isValidOptionWeight(value))) {
-      alert("Bobot jawaban harus berupa bilangan bulat nonnegatif (maksimal 2147483647).");
-      return;
-    }
+    const error = validateQuestion(questionPayload(soalForm));
+    if (error) { alert(error); return; }
+    if (editSoal && !window.confirm("Perubahan isi, opsi, kunci, dan pembahasan berlaku pada semua tryout yang memakai soal ini. Bobot hanya diubah pada tryout ini. Attempt yang sudah memiliki snapshot tetap memakai versi lama. Simpan perubahan?")) return;
 
     saveQuestionMutation.mutate();
   };
@@ -308,7 +307,7 @@ export default function SoalPage() {
             Bank Soal
           </h2>
           <p className="text-gray-400 text-sm m-0">
-            Kelola soal per paket tryout secara terpisah
+            Bank soal bersama untuk tryout SKD dan SKB
           </p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
@@ -368,6 +367,7 @@ export default function SoalPage() {
         </div>
       )}
 
+      <div className="mb-3"><Button variant="ghost" size="sm" onClick={() => { setActivePkgTab("all"); setActiveTryoutTab(null); setDurationDraft(null); }}>Semua Tryout</Button></div>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
         <div
           onClick={() => {
@@ -436,13 +436,19 @@ export default function SoalPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl bg-white p-4">
+        <label className="text-xs font-semibold text-gray-600">Penggunaan
+          <select aria-label="Filter penggunaan soal" value={usageFilter} onChange={(event) => setUsageFilter(event.target.value)} className="mt-1 block min-h-10 rounded-lg bg-gray-100 px-3 text-sm"><option value="all">Semua</option><option>SKD</option><option>SKB</option></select>
+        </label>
+        <label className="text-xs font-semibold text-gray-600">Jabatan
+          <select aria-label="Filter jabatan soal" value={positionFilter} onChange={(event) => setPositionFilter(event.target.value)} className="mt-1 block min-h-10 rounded-lg bg-gray-100 px-3 text-sm"><option value="all">Semua jabatan</option>{positionsQuery.data?.map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}</select>
+        </label>
         <div>
           <label htmlFor="question-category-filter" className="mb-1 block text-xs font-semibold text-gray-600">Kategori soal</label>
           <select id="question-category-filter" value={categoryFilter} onChange={(event) => {
             setCategoryFilter(event.target.value as QuestionCategory | "all"); setTopicFilter("all");
           }} className="min-h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm">
             <option value="all">Semua kategori</option>
-            {(["TWK", "TIU", "TKP"] as const).map((category) => <option key={category} value={category}>{category}</option>)}
+            {(["TWK", "TIU", "TKP", "SKB"] as const).map((category) => <option key={category} value={category}>{category}</option>)}
           </select>
         </div>
         <div className="min-w-0 flex-1 sm:max-w-sm">
@@ -512,7 +518,7 @@ export default function SoalPage() {
                 <SoalTable
                   questions={filteredQuestions}
                   topics={topics}
-                  isFiltered={categoryFilter !== "all" || effectiveTopicFilter !== "all"}
+                  isFiltered={categoryFilter !== "all" || effectiveTopicFilter !== "all" || usageFilter !== "all" || positionFilter !== "all"}
                   onEdit={(q) => openEditSoal(q)}
                   onDelete={(id) => deleteQuestionMutation.mutate(id)}
                 />
@@ -585,7 +591,7 @@ export default function SoalPage() {
                 <SoalTable
                   questions={filteredQuestions}
                   topics={topics}
-                  isFiltered={categoryFilter !== "all" || effectiveTopicFilter !== "all"}
+                  isFiltered={categoryFilter !== "all" || effectiveTopicFilter !== "all" || usageFilter !== "all" || positionFilter !== "all"}
                   onEdit={(q) => openEditSoal(q)}
                   onDelete={(id) => deleteQuestionMutation.mutate(id)}
                 />
@@ -596,7 +602,7 @@ export default function SoalPage() {
       </Card>
 
       {showTopicManager && <QuestionTopicManager onClose={() => setShowTopicManager(false)} />}
-      {bankTarget && <QuestionBankPicker key={bankTarget.id} tryoutId={bankTarget.id} tryoutName={bankTarget.name}
+      {bankTarget && <QuestionBankPicker key={bankTarget.id} tryoutId={bankTarget.id} tryoutName={bankTarget.name} tryoutType={currentTryout?.type} positionId={currentTryout?.positionId}
         onClose={() => setBankTarget(null)} onAttached={(addedCount) => {
           setBankTarget(null);
           setSoalSavedMsg(addedCount > 0 ? `${addedCount} soal ditambahkan dari bank soal.` : "Soal terpilih sudah ada di tryout ini.");
@@ -614,12 +620,19 @@ export default function SoalPage() {
           width={620}
         >
           <div className="flex flex-col gap-4">
+            <fieldset className="flex flex-wrap gap-4"><legend className="mb-2 text-sm font-bold">Penggunaan soal</legend>
+              {(["SKD", "SKB"] as const).map((usage) => <label key={usage} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={soalForm.usages.includes(usage)} onChange={(event) => setSoalForm((form) => ({ ...form, usages: event.target.checked ? [...form.usages, usage] : form.usages.filter((item) => item !== usage) }))} />{usage}</label>)}
+            </fieldset>
+            <fieldset className="space-y-2"><legend className="mb-2 text-sm font-bold">Jabatan soal (opsional, boleh lebih dari satu)</legend>
+              {positionsQuery.isError && <p role="alert" className="text-sm text-red-700">Jabatan gagal dimuat.</p>}
+              <div className="flex max-h-40 flex-wrap gap-3 overflow-y-auto">{positionsQuery.data?.map((position) => <label key={position.id} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={soalForm.positionIds.includes(position.id)} onChange={(event) => setSoalForm((form) => ({ ...form, positionIds: event.target.checked ? [...form.positionIds, position.id] : form.positionIds.filter((id) => id !== position.id) }))} />{position.name}</label>)}</div>
+            </fieldset>
             <div>
               <label className="text-sm font-bold text-gray-700 block mb-1.5">
                 Kategori
               </label>
               <div className="flex flex-wrap gap-2">
-                {(["TWK", "TIU", "TKP"] as QuestionCategory[]).map((cat) => (
+                {(["TWK", "TIU", "TKP", "SKB"] as QuestionCategory[]).map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -627,9 +640,10 @@ export default function SoalPage() {
                       setSoalForm((f) => ({
                         ...f,
                         category: cat,
+                        usages: cat === "SKB" ? ["SKB"] : f.usages,
                         topicId: f.category === cat ? f.topicId : null,
-                        tkpValues: (f.category === "TKP") !== (cat === "TKP")
-                          ? defaultOptionWeights(cat, f.correctAnswer)
+                        tkpValues: f.category !== cat
+                          ? defaultOptionWeights(currentTryout?.type === "SKB" ? "SKB" : cat, f.correctAnswer)
                           : f.tkpValues,
                       }))
                     }
@@ -639,7 +653,7 @@ export default function SoalPage() {
                         : "border-gray-200 bg-white text-gray-500"
                     }`}
                   >
-                    {cat}
+                    {cat === "SKB" ? "Tanpa kategori SKD" : cat}
                   </button>
                 ))}
               </div>
@@ -656,7 +670,7 @@ export default function SoalPage() {
                   <ComboboxList>{(option: TopicOption) => <ComboboxItem key={option.value} value={option}>{option.label}</ComboboxItem>}</ComboboxList>
                 </ComboboxContent>
               </Combobox>
-              <p className="mt-1.5 text-xs text-gray-500">{topicsQuery.isPending ? "Memuat topik..." : topicsQuery.isError ? "Topik gagal dimuat. Tutup form dan gunakan Coba Lagi." : `Hanya topik ${soalForm.category} yang ditampilkan. Tambahkan topik melalui Kelola Topik.`}</p>
+              <p className="mt-1.5 text-xs text-gray-500">{topicsQuery.isPending ? "Memuat topik..." : topicsQuery.isError ? "Topik gagal dimuat. Tutup form dan gunakan Coba Lagi." : `Topik sesuai kategori dan topik umum SKB ditampilkan. Tambahkan topik melalui Kelola Topik.`}</p>
             </div>
 
             <div>
@@ -689,13 +703,13 @@ export default function SoalPage() {
 
             <p className="text-xs leading-relaxed text-gray-500">
               Atur bobot nilai setiap pilihan jawaban. Jawaban kosong bernilai 0.
-              {soalForm.category !== "TKP" && " Kunci jawaban menentukan status benar/salah; skor mengikuti bobot pilihan yang dipilih."}
+              {(soalForm.category !== "TKP" || soalForm.usages.includes("SKB")) && " Kunci jawaban menentukan status benar/salah; skor mengikuti bobot pilihan yang dipilih."}
             </p>
             {["A", "B", "C", "D", "E"].map((opt, index) => (
               <div
                 key={opt}
                 className={`border-2 rounded-xl p-3 ${
-                  soalForm.category !== "TKP" &&
+                  (soalForm.category !== "TKP" || soalForm.usages.includes("SKB")) &&
                   soalForm.correctAnswer === index
                     ? "border-green-400 bg-green-50"
                     : "border-gray-100 bg-gray-50"
@@ -704,7 +718,7 @@ export default function SoalPage() {
                 <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
                   <label className="text-sm font-bold text-gray-700">
                     Pilihan {opt}
-                    {soalForm.category !== "TKP" &&
+                    {(soalForm.category !== "TKP" || soalForm.usages.includes("SKB")) &&
                       soalForm.correctAnswer === index && (
                         <span className="text-green-600 ml-1.5">Kunci</span>
                       )}
@@ -727,7 +741,7 @@ export default function SoalPage() {
                         className="w-10 px-1 py-0.5 border border-gray-200 rounded text-xs text-center"
                       />
                     </label>
-                    {soalForm.category !== "TKP" &&
+                    {(soalForm.category !== "TKP" || soalForm.usages.includes("SKB")) &&
                     soalForm.correctAnswer !== index && (
                       <button
                         type="button"
@@ -735,8 +749,8 @@ export default function SoalPage() {
                           setSoalForm((f) => ({
                             ...f,
                             correctAnswer: index,
-                            tkpValues: f.tkpValues.every((value, i) => value === (i === f.correctAnswer ? 1 : 0))
-                              ? defaultOptionWeights(f.category, index)
+                            tkpValues: f.tkpValues.every((value, i) => value === (i === f.correctAnswer ? (currentTryout?.type === "SKB" ? 5 : 1) : 0))
+                              ? defaultOptionWeights(currentTryout?.type === "SKB" ? "SKB" : f.category, index)
                               : f.tkpValues,
                           }))
                         }

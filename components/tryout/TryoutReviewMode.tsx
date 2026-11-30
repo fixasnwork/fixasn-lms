@@ -16,7 +16,7 @@ export default function TryoutReviewMode({
   questions: Question[];
   answers: Record<number, number>;
   name: string;
-  scores: { twk: number; tiu: number; tkp: number };
+  scores: { twk: number; tiu: number; tkp: number; total?: number };
   raguRaguFlags?: Record<number, boolean>;
   onBack: () => void;
   onRetry: () => void;

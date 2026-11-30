@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
+import { validBenefits } from '@/lib/packageBenefits';
 import { isAccessDuration } from '@/lib/packageAccess';
 import type { PackageResponse } from '../route';
 
@@ -16,6 +17,7 @@ function mapPackage(pkg: {
   id: number;
   name: string;
   description: string;
+  benefits?: string[];
   price: number;
   isTrial: boolean;
   includesVideoPembelajaran: boolean | null;
@@ -30,6 +32,7 @@ function mapPackage(pkg: {
     id: pkg.id,
     name: pkg.name,
     description: pkg.description,
+    benefits: pkg.benefits ?? [],
     price: pkg.price,
     isTrial: pkg.isTrial,
     // Coerce at the API boundary: pre-migration rows may have NULL despite
@@ -88,6 +91,8 @@ export async function PUT(
     }
 
     const body = await request.json();
+    if (body.benefits !== undefined && !validBenefits(body.benefits)) return NextResponse.json({ error: 'Isi maksimal 50 benefit, masing-masing 1-300 karakter.' }, { status: 400 });
+    const benefits = body.benefits?.map((item: string) => item.trim());
 
     const name = body.name !== undefined ? String(body.name).trim() : existing.name;
     const description = body.description !== undefined ? String(body.description).trim() : existing.description;
@@ -136,6 +141,7 @@ export async function PUT(
       data: {
         name,
         description,
+        ...(benefits !== undefined ? { benefits } : {}),
         price,
         isTrial,
         includesVideoPembelajaran,

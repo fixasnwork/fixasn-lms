@@ -24,7 +24,7 @@ export default function QuestionTopicManager({ onClose }: { onClose: () => void 
 
   return (
     <Modal open title="Kelola Topik Soal" onClose={onClose} width={600}>
-      <p className="mb-4 text-sm leading-relaxed text-gray-500">Topik dikelompokkan per kategori dan bisa digunakan di semua tryout. Menghapus topik tidak menghapus soalnya.</p>
+      <p className="mb-4 text-sm leading-relaxed text-gray-500">Topik SKB dapat digunakan lintas jabatan dan kategori. Menghapus topik tidak menghapus soalnya.</p>
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault();
         if (!busy && name.trim()) save.mutate({ id: editId, category, name }, { onSuccess: clearDraft });
@@ -34,7 +34,7 @@ export default function QuestionTopicManager({ onClose }: { onClose: () => void 
           <select id="topic-category" value={category} disabled={busy || editId !== undefined}
             onChange={(event) => { setCategory(event.target.value as QuestionCategory); clearDraft(); }}
             className="w-full rounded-lg border border-gray-200 bg-white p-2.5 text-sm disabled:bg-gray-50">
-            {(["TWK", "TIU", "TKP"] as const).map((value) => <option key={value} value={value}>{value}</option>)}
+            {(["TWK", "TIU", "TKP", "SKB"] as const).map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
         </div>
         <div>

@@ -10,11 +10,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 
 const action = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm";
 const imageSizes = "(max-width: 768px) 92vw, (max-width: 1280px) 58vw, 900px";
-const categories = ["TWK", "TIU", "TKP"] as const;
+const categories = ["TWK", "TIU", "TKP", "SKB"] as const;
 const categoryColors = {
   TWK: "bg-blue-50 text-blue-800",
   TIU: "bg-violet-50 text-violet-800",
   TKP: "bg-amber-50 text-amber-800",
+  SKB: "bg-blue-50 text-blue-800",
 };
 const statuses = {
   correct: { label: "Benar", tile: "bg-emerald-700 text-white", soft: "bg-emerald-50 text-emerald-800" },
@@ -33,7 +34,7 @@ interface Props {
   questions: Question[];
   answers: Record<number, number>;
   name: string;
-  scores: { twk: number; tiu: number; tkp: number };
+  scores: { twk: number; tiu: number; tkp: number; total?: number };
   raguRaguFlags: Record<number, boolean>;
   index: number;
   onSelect: (index: number) => void;
@@ -54,14 +55,14 @@ function ReviewGrid({ questions, answers, raguRaguFlags, index, onSelect }: Prop
           </div>
         ))}
       </dl>
-      <p className="mt-2 shrink-0 text-[11px] leading-relaxed text-slate-500">Benar dan salah untuk TWK &amp; TIU. TKP menggunakan bobot poin.</p>
+      {!questions.some((q) => q.category === "SKB") && <p className="mt-2 shrink-0 text-[11px] leading-relaxed text-slate-500">Benar dan salah untuk TWK &amp; TIU. TKP menggunakan bobot poin.</p>}
       <div className="mt-4 min-h-0 overflow-y-auto overscroll-contain p-0.5" style={{ scrollbarWidth: "thin" }}>
         {categories.map((category) => {
           const indices = questions.flatMap((q, i) => q.category === category ? [i] : []);
           if (!indices.length) return null;
           return (
             <div key={category} className="mb-4">
-              <p className="mb-2 flex justify-between text-xs font-semibold text-slate-600"><span>{category}</span><span>{indices.length} soal</span></p>
+              <p className="mb-2 flex justify-between text-xs font-semibold text-slate-600"><span>{category === "SKB" ? "Soal" : category}</span><span>{indices.length} soal</span></p>
               <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-6 lg:grid-cols-5">
                 {indices.map((i) => (
                   <button key={i} type="button" aria-label={raguRaguFlags[i] ? `Soal ${i + 1}, ditandai Ragu-ragu` : `Soal ${i + 1}`} aria-current={i === index ? "step" : undefined} onClick={() => onSelect(i)} className={`relative aspect-square min-h-9 w-full cursor-pointer rounded-lg text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand ${raguRaguFlags[i] ? "bg-amber-400 text-amber-950" : statuses[questionStatus(questions[i], answers[i])].tile} ${i === index ? "ring-2 ring-offset-2 ring-brand-secondary" : ""}`}>
@@ -115,11 +116,11 @@ export default function ReviewQuestionPlayer(props: Props) {
                 <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-brand sm:flex"><BookOpen aria-hidden="true" className="size-5" /></span>
                 <div className="min-w-0"><p className="text-[11px] font-medium text-slate-500">Pembahasan tryout</p><h1 className="truncate text-sm font-semibold text-slate-900 sm:text-base" title={name}>{name}</h1></div>
               </div>
-              <div className="shrink-0 rounded-xl bg-blue-50 px-3 py-2 text-brand"><p className="text-[11px]">Total skor</p><p className="text-lg font-semibold tabular-nums">{scores.twk + scores.tiu + scores.tkp}</p></div>
+              <div className="shrink-0 rounded-xl bg-blue-50 px-3 py-2 text-brand"><p className="text-[11px]">Total skor</p><p className="text-lg font-semibold tabular-nums">{scores.total ?? (scores.twk + scores.tiu + scores.tkp)}</p></div>
             </div>
-            <dl className="mt-3 grid grid-cols-3 gap-2">
-              {categories.map((category) => <div key={category} className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs ${categoryColors[category]}`}><dt>{category}</dt><dd className="font-semibold tabular-nums">{scores[category.toLowerCase() as keyof typeof scores]}</dd></div>)}
-            </dl>
+            {q.category !== "SKB" && <dl className="mt-3 grid grid-cols-3 gap-2">
+              {categories.filter((category) => category !== "SKB").map((category) => <div key={category} className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs ${categoryColors[category]}`}><dt>{category}</dt><dd className="font-semibold tabular-nums">{scores[category.toLowerCase() as keyof typeof scores]}</dd></div>)}
+            </dl>}
           </header>
           <div className="mt-2 lg:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

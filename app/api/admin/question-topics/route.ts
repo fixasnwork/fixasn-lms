@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const name = normalizeTopicName(body?.name);
   if (!name || !isQuestionCategory(body?.category)) {
-    return NextResponse.json({ error: "Pilih kategori TWK/TIU/TKP dan isi nama topik (maksimal 120 karakter)." }, { status: 400 });
+    return NextResponse.json({ error: "Pilih kategori TWK/TIU/TKP/SKB dan isi nama topik (maksimal 120 karakter)." }, { status: 400 });
   }
   try {
     const topic = await prisma.questionTopic.create({

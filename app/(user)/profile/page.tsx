@@ -515,7 +515,7 @@ export default function ProfilePage() {
                         {pkg.name}
                       </div>
                       <div className="text-[11px] font-medium text-gray-400 mt-0.5 truncate">
-                        #{pkg.id} · {totalSesi} sesi tryout SKD
+                        #{pkg.id} · {totalSesi} sesi tryout
                       </div>
                     </div>
                     <span

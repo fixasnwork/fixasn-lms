@@ -3,24 +3,28 @@
 import Image from 'next/image';
 import { useState } from 'react';
 import { Button, Modal } from '@/components/ui';
+import { usePositions } from '@/hooks/usePositions';
 import { useQuestionTopics } from '@/hooks/useQuestionTopics';
 import { useAttachQuestions, useQuestionBank } from '@/hooks/useQuestionBank';
 
-export default function QuestionBankPicker({ tryoutId, tryoutName, onClose, onAttached }: {
+export default function QuestionBankPicker({ tryoutId, tryoutName, tryoutType = 'SKD', positionId, onClose, onAttached }: {
   tryoutId: number;
   tryoutName: string;
+  tryoutType?: 'SKD' | 'SKB';
+  positionId?: number | null;
   onClose: () => void;
   onAttached: (addedCount: number) => void;
 }) {
   const [searchDraft, setSearchDraft] = useState('');
-  const [filters, setFilters] = useState({ tryoutId, page: 1, search: '', category: 'all', topic: 'all' });
+  const [filters, setFilters] = useState({ tryoutId, page: 1, search: '', category: 'all', topic: 'all', usage: String(tryoutType), position: positionId ? String(positionId) : 'all' });
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const bank = useQuestionBank(filters);
   const topics = useQuestionTopics();
+  const positions = usePositions();
   const attach = useAttachQuestions(tryoutId);
   const questions = bank.data?.questions ?? [];
   const pageCount = Math.max(1, Math.ceil((bank.data?.total ?? 0) / 20));
-  const availableTopics = (topics.data ?? []).filter((topic) => filters.category === 'all' || topic.category === filters.category);
+  const availableTopics = (topics.data ?? []).filter((topic) => filters.category === 'all' || topic.category === 'SKB' || topic.category === filters.category);
   const inputClass = 'min-h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand';
 
   function toggle(id: number) {
@@ -59,13 +63,23 @@ export default function QuestionBankPicker({ tryoutId, tryoutName, onClose, onAt
           <Button type="submit" size="sm">Cari</Button>
         </form>
         <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-gray-600">Penggunaan
+            <select aria-label="Penggunaan soal" className={inputClass} value={filters.usage} onChange={(event) => setFilters((previous) => ({ ...previous, usage: event.target.value, page: 1 }))}>
+              <option value="all">Semua soal</option><option value="SKD">SKD</option><option value="SKB">SKB</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-gray-600">Jabatan
+            <select aria-label="Filter jabatan" className={inputClass} value={filters.position} onChange={(event) => setFilters((previous) => ({ ...previous, position: event.target.value, page: 1 }))}>
+              <option value="all">Semua jabatan</option>{positions.data?.map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}
+            </select>
+          </label>
           <div>
             <label htmlFor="bank-category" className="mb-1 block text-xs font-semibold text-gray-600">Kategori</label>
             <select id="bank-category" className={inputClass} value={filters.category} onChange={(event) => {
               setFilters((previous) => ({ ...previous, category: event.target.value, topic: 'all', page: 1 }));
             }}>
               <option value="all">Semua kategori</option>
-              {['TWK', 'TIU', 'TKP'].map((category) => <option key={category}>{category}</option>)}
+              {['TWK', 'TIU', 'TKP', 'SKB'].map((category) => <option key={category}>{category}</option>)}
             </select>
           </div>
           <div>

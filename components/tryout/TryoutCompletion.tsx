@@ -34,6 +34,7 @@ export default function TryoutCompletion({ questions, answers, totalScore, tryou
   onReview: () => void;
   onBack: () => void;
 }) {
+  const isSkb = questions.some((question) => question.category === "SKB");
   const statistics = getAttemptStatistics(questions, answers);
   return (
     <section className="mx-auto flex min-h-[calc(100dvh-8rem-env(safe-area-inset-bottom,0px))] w-full max-w-xl items-center justify-center py-8 sm:min-h-[calc(100dvh-9.75rem)] md:min-h-[calc(100dvh-3.5rem)]">
@@ -42,13 +43,13 @@ export default function TryoutCompletion({ questions, answers, totalScore, tryou
         <h1 className="mt-5 text-xl font-semibold text-slate-900">Terima kasih</h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-500">Jawaban berhasil disimpan.</p>
         <div className="mt-6 grid grid-cols-2 gap-3 text-left">
-          <div className={`rounded-xl bg-blue-50 p-4 text-brand ${tryoutId == null ? "col-span-2 text-center" : ""}`}>
+          <div className={`rounded-xl bg-blue-50 p-4 text-brand ${(tryoutId == null || isSkb) ? "col-span-2 text-center" : ""}`}>
             <p className="text-xs font-medium">Total nilai</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{totalScore}</p>
           </div>
-          {tryoutId != null && <ResultRanking tryoutId={tryoutId} />}
+          {!isSkb && tryoutId != null && <ResultRanking tryoutId={tryoutId} />}
         </div>
-        <div className="mt-4 overflow-hidden rounded-xl bg-slate-50 p-3 sm:p-4">
+        {!isSkb && <div className="mt-4 overflow-hidden rounded-xl bg-slate-50 p-3 sm:p-4">
           <table className="w-full text-left text-xs sm:text-sm">
             <caption className="mb-3 text-left text-sm font-semibold text-slate-900">Statistik jawaban</caption>
             <thead><tr className="text-slate-500"><th scope="col" className="pb-2 font-medium">Kategori</th><th scope="col" className="pb-2 text-center font-medium text-emerald-700">Benar</th><th scope="col" className="pb-2 text-center font-medium text-red-700">Salah</th><th scope="col" className="pb-2 text-center font-medium">Kosong</th></tr></thead>
@@ -56,7 +57,7 @@ export default function TryoutCompletion({ questions, answers, totalScore, tryou
           </table>
           <p className="mt-2 text-left text-[11px] leading-relaxed text-slate-500">TKP: benar = pilihan dengan poin tertinggi; salah = pilihan dengan poin lebih rendah. Nilai tetap mengikuti bobot pilihan.</p>
           {Object.values(statistics).some((count) => count.ungraded > 0) && <p className="mt-1 text-left text-[11px] text-slate-500">{Object.values(statistics).reduce((total, count) => total + count.ungraded, 0)} jawaban belum dapat dinilai karena kunci atau bobot belum tersedia.</p>}
-        </div>
+        </div>}
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button type="button" onClick={onBack} className="flex min-h-14 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-sm">
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0" /><span>Kembali Ke Tryout</span>

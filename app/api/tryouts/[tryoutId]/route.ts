@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { validateTryoutIdentity } from '@/lib/tryoutAdmin';
 import { requireAdmin } from '@/lib/adminAuth';
 
 function parseTryoutId(value: string): number | null {
@@ -29,6 +30,7 @@ export async function GET(
     tryout: {
       id: tryout.id,
       name: tryout.name,
+      type: tryout.type, positionId: tryout.positionId,
       isTrial: tryout.isTrial,
       sortOrder: tryout.sortOrder,
       durationMin: tryout.durationMin,
@@ -86,6 +88,17 @@ export async function PUT(
 
     const body = await request.json();
 
+    const type = body.type ?? existing.type ?? 'SKD';
+    const positionId = type === 'SKB' ? (body.positionId ?? existing.positionId) : null;
+    const identityError = await validateTryoutIdentity(type, positionId, existing.positionId);
+    if (identityError) return NextResponse.json({ error: identityError }, { status: 400 });
+    if (type !== (existing.type ?? 'SKD') && await prisma.tryoutAttempt.count({ where: { tryoutId } })) {
+      return NextResponse.json({ error: 'Tipe tryout dengan riwayat peserta tidak dapat diubah.' }, { status: 409 });
+    }
+    if (type !== (existing.type ?? 'SKD')) {
+      const linked = await prisma.tryoutQuestion.count({ where: { tryoutId } });
+      if (linked) return NextResponse.json({ error: 'Lepaskan semua soal sebelum mengganti tipe tryout.' }, { status: 409 });
+    }
     const name = body.name !== undefined ? String(body.name).trim() : existing.name;
     const isTrial = body.isTrial !== undefined ? Boolean(body.isTrial) : existing.isTrial;
     const sortOrder = body.sortOrder !== undefined ? Number(body.sortOrder) : existing.sortOrder;
@@ -119,6 +132,8 @@ export async function PUT(
       where: { id: tryoutId },
       data: {
         name,
+        type,
+        positionId,
         isTrial,
         sortOrder,
         durationMin,
@@ -132,6 +147,7 @@ export async function PUT(
       tryout: {
         id: tryout.id,
         name: tryout.name,
+      type: tryout.type, positionId: tryout.positionId,
         isTrial: tryout.isTrial,
         sortOrder: tryout.sortOrder,
         durationMin: tryout.durationMin,
@@ -181,6 +197,7 @@ export async function PATCH(
       tryout: {
         id: tryout.id,
         name: tryout.name,
+      type: tryout.type, positionId: tryout.positionId,
         isTrial: tryout.isTrial,
         sortOrder: tryout.sortOrder,
         durationMin: tryout.durationMin,

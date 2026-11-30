@@ -82,6 +82,7 @@ export default function TryoutAttemptPage({
 					twk: attempt.twkScore,
 					tiu: attempt.tiuScore,
 					tkp: attempt.tkpScore,
+                    total: attempt.totalScore,
 				}}				onBack={() => router.push("/tryout")}
 				onRetry={async () => {
 					// Create new attempt for the same tryout

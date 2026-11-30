@@ -5,17 +5,18 @@ import { POST } from "./route";
 import { PUT } from "./[questionId]/route";
 
 const db = vi.hoisted(() => ({
-  tryout: { findUnique: vi.fn() },
+  tryout: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
+  $queryRaw: vi.fn(),
   questionTopic: { findUnique: vi.fn() },
   question: { create: vi.fn(), update: vi.fn(), findUniqueOrThrow: vi.fn() },
-  questionOption: { deleteMany: vi.fn(), createMany: vi.fn() },
-  tryoutQuestion: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  questionOption: { deleteMany: vi.fn(), createMany: vi.fn(), findMany: vi.fn() },
+  tryoutQuestion: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), count: vi.fn(), update: vi.fn() },
   $transaction: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ default: db }));
 vi.mock("@/lib/adminAuth", () => ({ requireAdmin: vi.fn() }));
 
-const options = [5, 0].map((tkpValue, optionIndex) => ({ optionIndex, optionText: `Option ${optionIndex}`, tkpValue }));
+const options = [5, 0, 0, 0, 0].map((tkpValue, optionIndex) => ({ optionIndex, optionText: `Option ${optionIndex}`, tkpValue }));
 const body = { category: "TWK", question: "Test", correctAnswer: 0, options };
 const handlers = [
   { method: "POST", save: (request: NextRequest) => POST(request, { params: Promise.resolve({ tryoutId: "1" }) }),
@@ -30,7 +31,10 @@ function request(payload: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAdmin).mockResolvedValue(null);
-  db.tryout.findUnique.mockResolvedValue({ id: 1 });
+  db.tryout.findUnique.mockResolvedValue({ id: 1, type: "SKD" });
+  db.tryout.findUniqueOrThrow.mockResolvedValue({ id: 1, type: "SKD" });
+  db.tryoutQuestion.count.mockResolvedValue(0);
+  db.questionOption.findMany.mockResolvedValue(options);
   db.questionTopic.findUnique.mockResolvedValue({ category: "TWK" });
   db.tryoutQuestion.findUnique.mockResolvedValue({ id: 1 });
   db.tryoutQuestion.findFirst.mockResolvedValue(null);
@@ -75,12 +79,12 @@ describe.each(handlers)("$method questions", ({ method, save, savedOptions }) =>
   it.each(["TWK", "TIU", "TKP"])("persists %s option weights and returns them", async (category) => {
     const response = await save(request({ ...body, category }));
     expect(response.status).toBe(200);
-    expect(savedOptions().map((option: { tkpValue: number }) => option.tkpValue)).toEqual([5, 0]);
-    expect((await response.json()).question.options.map((option: { tkpValue: number }) => option.tkpValue)).toEqual([5, 0]);
+    expect(savedOptions().map((option: { tkpValue: number }) => option.tkpValue)).toEqual([5, 0, 0, 0, 0]);
+    expect((await response.json()).question.options.map((option: { tkpValue: number }) => option.tkpValue)).toEqual([5, 0, 0, 0, 0]);
   });
 
   it.each([-1, 1.5, "5", 2147483648])("rejects invalid weights before writing: %s", async (tkpValue) => {
-    const response = await save(request({ ...body, options: [{ ...options[0], tkpValue }, options[1]] }));
+    const response = await save(request({ ...body, options: options.map((option, i) => i === 0 ? { ...option, tkpValue } : option) }));
     expect(response.status).toBe(400);
     expect(db.$transaction).not.toHaveBeenCalled();
   });
@@ -90,4 +94,12 @@ describe.each(handlers)("$method questions", ({ method, save, savedOptions }) =>
     expect((await save(request(body))).status).toBe(403);
     expect(db.$transaction).not.toHaveBeenCalled();
   });
+});
+
+it('keeps shared bank weights while changing only the selected tryout weights', async () => {
+  db.questionOption.findMany.mockResolvedValue(options.map((option, i) => ({ ...option, tkpValue: i === 0 ? 1 : 0 })));
+  const response = await PUT(request({ ...body, optionWeights: [5, 2, 0, 0, 0] }), { params: Promise.resolve({ tryoutId: '1', questionId: '10' }) });
+  expect(response.status).toBe(200);
+  expect(db.questionOption.createMany.mock.calls[0][0].data.map((option: { tkpValue: number }) => option.tkpValue)).toEqual([1, 0, 0, 0, 0]);
+  expect(db.tryoutQuestion.update.mock.calls[0][0].data.optionWeights).toEqual([5, 2, 0, 0, 0]);
 });

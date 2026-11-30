@@ -77,6 +77,8 @@ export async function GET(request: NextRequest) {
       where: { userId, deletedAt: null },
       select: {
         tryoutId: true,
+        type: true,
+        snapshotQuestionCount: true,
         finishedAt: true,
         timeLeftSeconds: true,
         twkScore: true,
@@ -134,7 +136,7 @@ export async function GET(request: NextRequest) {
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
     .map<DashboardOpenTryout>((tryout) => {
       const latest = latestByTryout.get(tryout.id);
-      const questionCount = tryout._count.tryoutQuestions;
+      const questionCount = resumableIds.has(tryout.id) ? latest?.snapshotQuestionCount ?? tryout._count.tryoutQuestions : tryout._count.tryoutQuestions;
       const status = resumableIds.has(tryout.id)
         ? 'in-progress'
         : finishedIds.has(tryout.id) ? 'finished' : 'not-started';
@@ -151,7 +153,7 @@ export async function GET(request: NextRequest) {
   // the previous finished result until the retry is completed.
   const latestFinishedByTryout = new Map<number, (typeof allAttempts)[number]>();
   for (const a of activeAttempts) {
-    if (a.finishedAt !== null && !latestFinishedByTryout.has(a.tryoutId)) {
+    if (a.type !== "SKB" && a.finishedAt !== null && !latestFinishedByTryout.has(a.tryoutId)) {
       latestFinishedByTryout.set(a.tryoutId, a);
     }
   }

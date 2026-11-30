@@ -268,6 +268,15 @@ beforeEach(() => {
 });
 
 describe("Review navigation", () => {
+  it("shows the stored SKB total and a single navigator without SKD category score cards", () => {
+    render(withQueryClient(
+      <TryoutReviewMode questions={[{ ...baseQuestion, category: "SKB" }]} answers={{ 0: 0 }} name="SKB" scores={{ twk: 0, tiu: 0, tkp: 0, total: 5 }} onBack={vi.fn()} onRetry={vi.fn()} />,
+    ));
+    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.queryByText("TWK")).toBeNull();
+    expect(screen.queryByText("TIU")).toBeNull();
+    expect(screen.queryByText("TKP")).toBeNull();
+  });
   it("opens questions directly without review or ranking tabs", () => {
     render(withQueryClient(
       <TryoutReviewMode questions={makeQuestions(3)} answers={{ 0: 0 }} name="Test" scores={{ twk: 1, tiu: 0, tkp: 0 }} onBack={vi.fn()} onRetry={vi.fn()} />,

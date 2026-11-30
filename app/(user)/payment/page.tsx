@@ -57,8 +57,8 @@ function PaymentContent({ packageId }: { packageId: number }) {
         <section className={surface}>
           <h2 className="text-lg font-semibold text-brand-dark">Isi paket belajarmu</h2>
           <div className="mt-5 space-y-4 text-sm">
-            <p>{pkg.tryoutCount ?? 0} tryout SKD</p>
-            {!!pkg.tryoutCount && <p className="text-muted-foreground">110 soal · 100 menit/sesi</p>}
+            <p>{pkg.tryoutCount ?? 0} tryout</p>
+            {!!pkg.tryoutCount && <p className="text-muted-foreground">Jumlah soal dan durasi mengikuti setiap tryout.</p>}
             <p className="flex items-center gap-2"><Clock3 className="size-4 text-amber-600" />Akses {accessDurationLabel(pkg.accessDurationMonths)}</p>
             {pkg.includesVideoPembelajaran && <p className="flex items-center gap-2"><BookOpen className="size-4 text-emerald-600" />Video pembelajaran</p>}
             <p className="leading-6 text-muted-foreground">Masa akses dimulai setelah pembayaran berhasil dikonfirmasi oleh sistem.</p>

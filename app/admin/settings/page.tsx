@@ -1,5 +1,8 @@
 'use client';
 
+import { usePositions } from '@/hooks/usePositions';
+import PositionManager from '@/components/admin/PositionManager';
+import BenefitsEditor from '@/components/admin/BenefitsEditor';
 import { ACCESS_DURATION_OPTIONS, accessDurationLabel } from '@/lib/packageAccess';
 
 
@@ -203,6 +206,9 @@ function TryoutManageModal({
   onClose: () => void;
   editTryout?: Tryout | null;
 }) {
+  const positions = usePositions();
+  const [type, setType] = useState<'SKD' | 'SKB'>(editTryout?.type ?? 'SKD');
+  const [positionId, setPositionId] = useState<number | null>(editTryout?.positionId ?? null);
   const createTryout = useCreateTryout();
   const updateTryout = useUpdateTryout();
 
@@ -219,6 +225,8 @@ function TryoutManageModal({
     if (!name.trim()) return;
     const data = {
       name: name.trim(),
+      type,
+      positionId: type === 'SKB' ? positionId : null,
       isTrial,
       sortOrder,
       durationMin,
@@ -249,6 +257,14 @@ function TryoutManageModal({
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-bold"
           />
         </div>
+        <label className="text-xs font-bold text-gray-500">Tipe Tryout
+          <select aria-label="Tipe tryout" value={type} onChange={(event) => setType(event.target.value as 'SKD' | 'SKB')} className="mt-1 min-h-11 w-full rounded-lg bg-gray-100 px-3 text-sm"><option>SKD</option><option>SKB</option></select>
+        </label>
+        {type === 'SKB' && <label className="text-xs font-bold text-gray-500">Jabatan SKB
+          <select aria-label="Jabatan SKB" value={positionId ?? ''} onChange={(event) => setPositionId(Number(event.target.value) || null)} className="mt-1 min-h-11 w-full rounded-lg bg-gray-100 px-3 text-sm">
+            <option value="">Pilih jabatan</option>{positions.data?.filter((position) => position.isActive || position.id === editTryout?.positionId).map((position) => <option key={position.id} value={position.id}>{position.name}{!position.isActive ? ' (Nonaktif)' : ''}</option>)}
+          </select>{positions.isError && <span role="alert">Gagal memuat jabatan.</span>}
+        </label>}
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="text-xs font-bold text-gray-500 block mb-1">Durasi (menit)</label>
@@ -300,7 +316,7 @@ function TryoutManageModal({
         {updateTryout.error && (
           <div className="text-xs text-red-600 bg-red-50 p-2 rounded-lg">{updateTryout.error.message}</div>
         )}
-        <Button variant="primary" onClick={save} disabled={isPending || !name.trim()}>
+        <Button variant="primary" onClick={save} disabled={isPending || !name.trim() || (type === 'SKB' && !positionId)}>
           {isPending ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Tambah Tryout'}
         </Button>
       </div>
@@ -328,6 +344,7 @@ function PackageCreateModal({ open, onClose }: { open: boolean; onClose: () => v
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [benefits, setBenefits] = useState<string[]>([]);
   const [price, setPrice] = useState(0);
   const [isTrial, setIsTrial] = useState(false);
   const [includesVideoPembelajaran, setIncludesVideoPembelajaran] = useState(false);
@@ -341,6 +358,7 @@ function PackageCreateModal({ open, onClose }: { open: boolean; onClose: () => v
       {
         name: name.trim(),
         description: description.trim(),
+        benefits,
         price,
         isTrial,
         includesVideoPembelajaran,
@@ -392,7 +410,8 @@ function PackageCreateModal({ open, onClose }: { open: boolean; onClose: () => v
             </div>
           </div>
         </div>
-        <AccessDurationField value={accessDurationMonths} onChange={setAccessDurationMonths} />
+        <BenefitsEditor value={benefits} onChange={setBenefits} />
+          <AccessDurationField value={accessDurationMonths} onChange={setAccessDurationMonths} />
         <div>
           <p className="text-xs font-bold text-gray-500 mb-2">Periode penjualan (tidak membatasi akses yang sudah dibeli)</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -431,6 +450,7 @@ function PackageCard({
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(pkg.name ?? '');
   const [description, setDescription] = useState(pkg.description ?? '');
+  const [benefits, setBenefits] = useState<string[]>(pkg.benefits ?? []);
   const [price, setPrice] = useState(pkg.price ?? 0);
   // Coerce to boolean so checkboxes stay controlled even when DB returns null/undefined
   const [isTrial, setIsTrial] = useState(Boolean(pkg.isTrial));
@@ -448,6 +468,7 @@ function PackageCard({
         id: pkg.id,
         name: name.trim(),
         description: description.trim(),
+        benefits,
         price,
         isTrial,
         includesVideoPembelajaran,
@@ -492,7 +513,8 @@ function PackageCard({
               </label>
             </div>
           </div>
-          <AccessDurationField value={accessDurationMonths} onChange={setAccessDurationMonths} />
+          <BenefitsEditor value={benefits} onChange={setBenefits} />
+        <AccessDurationField value={accessDurationMonths} onChange={setAccessDurationMonths} />
           <div>
             <p className="text-xs font-bold text-gray-500 mb-2">Periode penjualan (tidak membatasi akses yang sudah dibeli)</p>
             <div className="grid gap-3">
@@ -651,7 +673,7 @@ function TryoutCard({
       <div className="flex items-center justify-between p-3 border border-gray-100 rounded-xl bg-gray-50">
         <div>
           <div className="font-bold text-sm text-brand">
-            {tryout.name} {tryout.isTrial && <span className="text-amber-500 text-xs">(Trial)</span>} <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${STATUS_COLORS[getEntityStatus(tryout)]}`}>{STATUS_LABELS[getEntityStatus(tryout)]}</span>
+            {tryout.name} <span className="text-xs text-gray-500">{tryout.type ?? 'SKD'}{tryout.positionName ? ` · ${tryout.positionName}` : ''}</span> {tryout.isTrial && <span className="text-amber-500 text-xs">(Trial)</span>} <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${STATUS_COLORS[getEntityStatus(tryout)]}`}>{STATUS_LABELS[getEntityStatus(tryout)]}</span>
           </div>
           <div className="text-xs text-gray-400">
             {tryout.durationMin} menit · {tryout._questionCount || 0} soal · Urutan {tryout.sortOrder}
@@ -685,6 +707,7 @@ function TryoutCard({
 
 /* ── Main page ─────────────────────────────────────────────────── */
 export default function SettingsPage() {
+  const [showPositions, setShowPositions] = useState(false);
   const { fetchLogoConfig } = useAppStore();
   const { data: packages = [], isFetching: loadingPkgs, error: pkgsError } = usePackages();
 
@@ -723,6 +746,8 @@ export default function SettingsPage() {
 
   return (
     <div>
+      <div className="mb-4"><Button size="sm" onClick={() => setShowPositions(true)}>Kelola Jabatan SKB</Button></div>
+      {showPositions && <PositionManager onClose={() => setShowPositions(false)} />}
       <h2 className="font-black text-xl sm:text-2xl text-brand mb-1">⚙️ Pengaturan</h2>
       <p className="text-gray-400 text-sm mb-6">
         Kelola paket, tryout, dan rekening pembayaran.

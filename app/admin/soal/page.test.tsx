@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Question, QuestionTopic } from "@/lib/types";
 import SoalPage from "./page";
 
+vi.mock("@/hooks/usePositions", () => ({ usePositions: () => ({ data: [], isError: false }) }));
+
 const state = vi.hoisted(() => ({ questions: [] as Question[], topics: [] as QuestionTopic[], fetch: vi.fn() }));
 vi.mock("@/hooks/useTryoutQueries", () => ({
   usePackages: () => ({ data: [], isFetching: false }),
@@ -36,9 +38,10 @@ beforeEach(() => {
     { id: 2, category: "TIU", topicId: 20, question: "Soal Deret" },
     { id: 3, category: "TWK", topicId: null, question: "Soal Lama" },
   ].map((question) => ({ ...question, correctAnswer: 0, questionImage: null, explanation: null, explanationImage: null,
-    options: [0, 1].map((optionIndex) => ({ id: optionIndex + 1, questionId: question.id, optionIndex, optionText: `Opsi ${optionIndex}`, optionImage: null, tkpValue: null })),
+    options: [0, 1, 2, 3, 4].map((optionIndex) => ({ id: optionIndex + 1, questionId: question.id, optionIndex, optionText: `Opsi ${optionIndex}`, optionImage: null, tkpValue: null })),
     createdAt: "", updatedAt: "",
   })) as Question[];
+  vi.spyOn(window, "confirm").mockReturnValue(true);
   state.fetch.mockReset();
   state.fetch.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
   vi.stubGlobal("fetch", state.fetch);

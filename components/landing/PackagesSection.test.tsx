@@ -34,6 +34,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("PackagesSection trial visibility", () => {
+  it("keeps an owned package visible after its sales window ends", () => {
+    const pkg = { ...trial, id: 7, name: 'Owned package', isTrial: false, endDate: '2020-02-01T00:00:00Z' };
+    render(<PackagesSection variant="dashboard" packages={[pkg]} ownedPackageIds={[7]} logoConfig={{ paketTitle: 'Paket', paketSubtitle: '' }} />);
+    expect(screen.getByRole('heading', { name: 'Owned package' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lihat Detail Paket' })).toBeInTheDocument();
+  });
   it.each(["landing", "dashboard"] as const)("shows active trials in the %s catalog and Tryout SKD tab", (variant) => {
     const onRegister = vi.fn();
     render(<PackagesSection variant={variant} packages={[
@@ -52,7 +58,7 @@ describe("PackagesSection trial visibility", () => {
     fireEvent.click(screen.getByRole("button", { name: "Coba Gratis: Tryout Gratis" }));
     expect(onRegister).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Tryout SKD" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Tryout" }));
     expect(screen.getByRole("heading", { name: "Tryout Gratis" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Video Pembelajaran" }));
     expect(screen.queryByRole("heading", { name: "Tryout Gratis" })).toBeNull();

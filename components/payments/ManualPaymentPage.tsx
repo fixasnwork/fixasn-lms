@@ -110,9 +110,9 @@ function PaymentContent({ packageId }: { packageId: number }) {
   const tryoutCount = pkg.tryoutCount ?? 0;
   const busy = createPayment.isPending || readingFile;
   const features = [
-    { icon: ClipboardList, title: `${tryoutCount} tryout SKD`, description: tryoutCount > 0 ? "Jumlah tryout yang kamu dapatkan dalam paket ini." : "Paket ini tidak menyertakan tryout SKD.", iconClassName: "bg-blue-50 text-blue-600" },
+    { icon: ClipboardList, title: `${tryoutCount} tryout`, description: tryoutCount > 0 ? "Jumlah tryout yang kamu dapatkan dalam paket ini." : "Paket ini tidak menyertakan tryout.", iconClassName: "bg-blue-50 text-blue-600" },
     { icon: Clock3, title: `Akses ${accessDurationLabel(pkg.accessDurationMonths)}`, description: "Masa akses dimulai setelah pembayaran diverifikasi admin.", iconClassName: "bg-amber-50 text-amber-600" },
-    ...(tryouts ? [{ icon: FileQuestion, title: "110 soal · 100 menit/sesi", description: "Latihan TWK, TIU, dan TKP dalam setiap sesi tryout.", iconClassName: "bg-violet-50 text-violet-600" }] : []),
+    ...(tryouts ? [{ icon: FileQuestion, title: "Latihan tryout", description: "Jenis, jumlah soal, dan durasi mengikuti tryout yang tersedia dalam paket.", iconClassName: "bg-violet-50 text-violet-600" }] : []),
     ...(pkg.includesVideoPembelajaran ? [{ icon: BookOpen, title: "Video pembelajaran", description: "Akses materi video pembelajaran untuk mendukung persiapanmu.", iconClassName: "bg-emerald-50 text-emerald-600" }] : []),
   ];
 

@@ -1,439 +1,92 @@
-vi.mock('@/lib/packageAccessServer', () => ({ hasTryoutAccess: vi.fn().mockResolvedValue(true) }));
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { NextRequest } from 'next/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest, NextResponse } from 'next/server';
+import { GET, PUT } from './route';
 
-// ── Hoisted mock handles (so vi.mock factories can reference them) ──
-const { mockAuth, mockFindUnique, mockUpdate } = vi.hoisted(() => ({
-  mockAuth: vi.fn(),
-  mockFindUnique: vi.fn(),
-  mockUpdate: vi.fn(),
+const db = vi.hoisted(() => ({
+  auth: vi.fn(), access: vi.fn(), $transaction: vi.fn(), $queryRaw: vi.fn(),
+  tryoutAttempt: { findFirst: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn() },
+  attemptAnswer: { upsert: vi.fn() }, tryout: { findUniqueOrThrow: vi.fn() },
 }));
-
-vi.mock('@/auth', () => ({
-  auth: () => mockAuth(),
-}));
-
-vi.mock('@/lib/routeAuth', () => ({
-  requireActiveSession: vi.fn().mockImplementation(() =>
-    Promise.resolve({ ok: true, session: SESSION })
-  ),
-}));
-
-vi.mock('@/lib/prisma', () => {
-  const tryoutAttempt = {
-    findUnique: mockFindUnique,
-    update: mockUpdate,
-  };
-  return {
-    default: { tryoutAttempt },
-    tryoutAttempt,
-  };
+vi.mock('@/lib/prisma', () => ({ default: db }));
+vi.mock('@/lib/routeAuth', () => ({ requireActiveSession: db.auth }));
+vi.mock('@/lib/packageAccessServer', () => ({ hasTryoutAccess: db.access }));
+const date = new Date('2026-11-30T00:00:00Z');
+function snapshot() {
+  return { snapshotVersion: 1, id: 1, name: 'Frozen tryout', type: 'SKB', durationMin: 60, questions: [{
+    id: 1, category: 'SKB', topicName: 'Frozen topic', question: 'Frozen question', correctAnswer: 0,
+    questionImage: null, explanation: 'Frozen explanation', explanationImage: null, createdAt: '', updatedAt: '',
+    options: Array.from({ length: 5 }, (_, i) => ({ id: i + 1, questionId: 1, optionIndex: i, optionText: String(i), optionImage: null, tkpValue: i === 0 ? 5 : 0 })),
+  }] };
+}
+function attempt() { return { id: 'att-1', tryoutId: 1, userId: 'user@test.id', type: 'SKB', snapshot: snapshot(), answers: [{ questionIndex: 0, selectedOption: 0, raguRagu: true }], twkScore: 0, tiuScore: 0, tkpScore: 0, totalScore: 0, timeLeftSeconds: 120, finishedAt: null as Date | null, createdAt: date, updatedAt: date }; }
+const context = { params: Promise.resolve({ attemptId: 'att-1' }) };
+function request(body?: unknown) { return new NextRequest('http://localhost/api/tryout-attempts/att-1', body === undefined ? {} : { method: 'PUT', body: JSON.stringify(body) }); }
+beforeEach(() => {
+  vi.resetAllMocks();
+  db.auth.mockResolvedValue({ ok: true, session: { user: { email: 'user@test.id' } } });
+  db.access.mockResolvedValue(true);
+  db.tryoutAttempt.findFirst.mockResolvedValue(attempt());
+  db.tryoutAttempt.findUniqueOrThrow.mockResolvedValue(attempt());
+  db.$transaction.mockImplementation((callback) => callback(db));
+  db.tryoutAttempt.update.mockImplementation(async ({ data }) => ({ ...attempt(), ...data }));
 });
 
-const SESSION = {
-  user: { email: 'user@test.id', name: 'Test', role: 'user' },
-  expires: '2099-01-01',
-};
-
-// ── Helpers ──
-function makeGetReq(): NextRequest {
-  return { nextUrl: new URL('http://localhost/api/tryout-attempts/att-1') } as unknown as NextRequest;
-}
-
-function makePutReq(body: Record<string, unknown>): NextRequest {
-  return {
-    json: async () => body,
-    nextUrl: new URL('http://localhost/api/tryout-attempts/att-1'),
-  } as unknown as NextRequest;
-}
-
-function makeParams(attemptId: string) {
-  return Promise.resolve({ attemptId });
-}
-
-function makeAttemptWithAnswers(answers: Array<{ questionIndex: number; selectedOption: number; raguRagu: boolean }>) {
-  return {
-    id: 'att-1',
-    userId: 'user@test.id',
-    userName: 'Test',
-    tryoutId: 1,
-    twkScore: 0,
-    tiuScore: 0,
-    tkpScore: 0,
-    totalScore: 0,
-    answers,
-    tryout: {
-      id: 1,
-      name: 'Tryout 1',
-      isTrial: true,
-      sortOrder: 0,
-      durationMin: 15,
-      tryoutQuestions: [],
-    },
-    createdAt: new Date('2026-01-01T00:00:00Z'),
-    updatedAt: new Date('2026-01-01T00:00:00Z'),
-  };
-}
-
-describe('GET /api/tryout-attempts/[attemptId] — Ragu-ragu flag', () => {
-  let GET: (req: NextRequest, ctx: { params: Promise<{ attemptId: string }> }) => Promise<Response>;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    mockAuth.mockResolvedValue(SESSION);
-    const mod = await import('./route');
-    GET = mod.GET;
+describe('attempt snapshot reads and updates', () => {
+  it('serves frozen questions and topic names alongside answer and flag maps', async () => {
+    const response = await GET(request(), context); const body = await response.json();
+    expect(body.tryout.questions[0]).toMatchObject({ question: 'Frozen question', topicName: 'Frozen topic' });
+    expect(body.attempt.answers).toEqual({ 0: 0 }); expect(body.attempt.raguRagu).toEqual({ 0: true });
+    expect(body.attempt.finishedAt).toBeNull(); expect(body.attempt.timeLeftSeconds).toBe(120);
+    expect(db.tryout.findUniqueOrThrow).not.toHaveBeenCalled();
   });
-
-  it('returns raguRagu sibling map alongside answers', async () => {
-    mockFindUnique.mockResolvedValue(
-      makeAttemptWithAnswers([
-        { questionIndex: 0, selectedOption: 1, raguRagu: true },
-        { questionIndex: 1, selectedOption: -1, raguRagu: false },
-        { questionIndex: 2, selectedOption: 2, raguRagu: true },
-      ])
-    );
-
-    const res = await GET(makeGetReq(), { params: makeParams('att-1') });
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.attempt.answers).toEqual({ 0: 1, 1: -1, 2: 2 });
-    expect(data.attempt.raguRagu).toEqual({ 0: true, 1: false, 2: true });
-  });
-
-  it('returns topic names with attempt questions and null for unassigned questions', async () => {
-    const attempt = makeAttemptWithAnswers([]);
-    const question = {
-      id: 1, category: 'TWK', topicId: 5, topic: { name: 'Pancasila' }, question: 'Test',
-      questionImage: null, correctAnswer: 0, explanation: null, explanationImage: null,
-      options: [], createdAt: new Date(), updatedAt: new Date(),
-    };
-    mockFindUnique.mockResolvedValue({ ...attempt, tryout: {
-      ...attempt.tryout, tryoutQuestions: [
-        { sortOrder: 0, question },
-        { sortOrder: 1, question: { ...question, id: 2, topicId: null, topic: null } },
-      ],
-    } });
-    const response = await GET(makeGetReq(), { params: makeParams('att-1') });
-    const data = await response.json();
+  it('computes a final score from the snapshot, ignoring client scores', async () => {
+    const response = await PUT(request({ answers: { 0: 0 }, totalScore: 99999, twkScore: 99999 }), context);
     expect(response.status).toBe(200);
-    expect(data.tryout.questions[0]).toMatchObject({ topicId: 5, topicName: 'Pancasila' });
-    expect(data.tryout.questions[1]).toMatchObject({ topicId: null, topicName: null });
-    expect(mockFindUnique.mock.calls[0][0].where.userId).toBe(SESSION.user.email);
-    expect(mockFindUnique.mock.calls[0][0].include.tryout.include.tryoutQuestions.include.question.include.topic)
-      .toEqual({ select: { name: true } });
+    expect(db.tryoutAttempt.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ totalScore: 5, twkScore: 0, tiuScore: 0, tkpScore: 0, finishedAt: expect.any(Date) }) }));
   });
-
-  it('returns empty raguRagu map when no answers exist', async () => {
-    mockFindUnique.mockResolvedValue(makeAttemptWithAnswers([]));
-    const res = await GET(makeGetReq(), { params: makeParams('att-1') });
-    const data = await res.json();
-    expect(data.attempt.answers).toEqual({});
-    expect(data.attempt.raguRagu).toEqual({});
+  it('uses saved answers when finish omits the answer map', async () => {
+    expect((await PUT(request({ finish: true }), context)).status).toBe(200);
+    expect((await PUT(request({ finish: true }), context)).status).toBe(200);
+    expect(db.tryoutAttempt.update.mock.calls[0][0].data.totalScore).toBe(5);
   });
-
-  it('GET returns finishedAt null for in-progress attempts', async () => {
-    mockFindUnique.mockResolvedValue(
-      makeAttemptWithAnswers([
-        { questionIndex: 0, selectedOption: 1, raguRagu: false },
-      ])
-    );
-
-    const res = await GET(makeGetReq(), { params: makeParams('att-1') });
-    const data = await res.json();
-    expect(data.attempt).toHaveProperty('finishedAt');
-    expect(data.attempt.finishedAt).toBeNull();
+  it('keeps autosave separate from finish and persists the saved timer', async () => {
+    await PUT(request({ answers: { 0: 2 }, timeLeftSeconds: 90 }), context);
+    expect(db.tryoutAttempt.update.mock.calls[0][0].data).toEqual({ timeLeftSeconds: 90 });
+    expect(db.attemptAnswer.upsert.mock.calls[0][0].update).toEqual({ selectedOption: 2 });
   });
-
-  it('GET returns finishedAt ISO string for finished attempts', async () => {
-    const finished = new Date('2026-06-14T10:00:00.000Z');
-    mockFindUnique.mockResolvedValue({
-      ...makeAttemptWithAnswers([
-        { questionIndex: 0, selectedOption: 1, raguRagu: false },
-      ]),
-      finishedAt: finished,
-    });
-
-    const res = await GET(makeGetReq(), { params: makeParams('att-1') });
-    const data = await res.json();
-    expect(data.attempt.finishedAt).toBe('2026-06-14T10:00:00.000Z');
+  it('writes flags without changing the selected answer, preserving omitted flags', async () => {
+    await PUT(request({ raguRaguFlags: { 0: false } }), context);
+    expect(db.attemptAnswer.upsert.mock.calls[0][0].update).toEqual({ raguRagu: false });
+    expect(db.tryoutAttempt.update.mock.calls[0][0].data).toEqual({ timeLeftSeconds: 120 });
   });
-});
-
-describe('PUT /api/tryout-attempts/[attemptId] — Ragu-ragu flag', () => {
-  let PUT: (req: NextRequest, ctx: { params: Promise<{ attemptId: string }> }) => Promise<Response>;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    mockAuth.mockResolvedValue(SESSION);
-    mockUpdate.mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
-      id: 'att-1',
-      totalScore: 0,
-      updatedAt: new Date('2026-01-01T00:00:00Z'),
-      ...data,
-    }));
-    const mod = await import('./route');
-    PUT = mod.PUT;
+  it('writes answers and flags in the same transaction', async () => {
+    await PUT(request({ answers: { 0: 3 }, raguRaguFlags: { 0: true } }), context);
+    expect(db.attemptAnswer.upsert).toHaveBeenCalledTimes(2);
+    expect(db.attemptAnswer.upsert.mock.calls[0][0].update).toEqual({ selectedOption: 3 });
+    expect(db.attemptAnswer.upsert.mock.calls[1][0].update).toEqual({ raguRagu: true });
   });
-
-  it('score-writing PUT sets finishedAt', async () => {
-    const before = new Date('2025-01-01T00:00:00Z');
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 0,
-      tiuScore: 0,
-      tkpScore: 0,
-      totalScore: 0,
-      createdAt: before,
-      updatedAt: before,
-    });
-
-    const res = await PUT(
-      makePutReq({
-        answers: { 0: 1 },
-        twkScore: 5,
-        tiuScore: 5,
-        tkpScore: 10,
-        totalScore: 20,
-      }),
-      { params: makeParams('att-1') }
-    );
-
-    expect(res.status).toBe(200);
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    // finishedAt is a Date set to now — verify it's present and recent
-    expect(updateCall.data.finishedAt).toBeInstanceOf(Date);
-    const now = Date.now();
-    expect(updateCall.data.finishedAt.getTime()).toBeGreaterThanOrEqual(now - 5000);
+  it('ignores late autosaves and duplicate submissions after finish', async () => {
+    db.tryoutAttempt.findUniqueOrThrow.mockResolvedValue({ ...attempt(), finishedAt: date, totalScore: 5 });
+    const response = await PUT(request({ totalScore: 999, answers: { 0: 1 }, raguRaguFlags: { 0: false } }), context);
+    expect((await response.json()).attempt.totalScore).toBe(5);
+    expect(db.tryoutAttempt.update).not.toHaveBeenCalled(); expect(db.attemptAnswer.upsert).not.toHaveBeenCalled();
   });
-
-  it('flag-only PUT does not set finishedAt', async () => {
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 0,
-      tiuScore: 0,
-      tkpScore: 0,
-      totalScore: 0,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-
-    await PUT(
-      makePutReq({ raguRaguFlags: { 0: true } }),
-      { params: makeParams('att-1') }
-    );
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    expect(updateCall.data.finishedAt).toBeUndefined();
+  it.each([{ answers: { 1: 0 } }, { answers: { 0: 5 } }, { answers: { 0: 1.5 } }, { raguRaguFlags: { 0: 'true' } }])('rejects out-of-range or malformed answers before writes: %j', async (body) => {
+    expect((await PUT(request(body), context)).status).toBe(400);
+    expect(db.attemptAnswer.upsert).not.toHaveBeenCalled();
   });
-
-  it('re-submit does not overwrite existing finishedAt', async () => {
-    const existingFinished = new Date('2026-01-01T00:00:00Z');
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 50,
-      tiuScore: 60,
-      tkpScore: 100,
-      totalScore: 210,
-      finishedAt: existingFinished,
-    });
-
-    await PUT(
-      makePutReq({
-        answers: { 0: 2 },
-        twkScore: 55,
-        tiuScore: 65,
-        tkpScore: 105,
-        totalScore: 225,
-      }),
-      { params: makeParams('att-1') }
-    );
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    // finishedAt should be undefined (not sent), preserving the existing value
-    expect(updateCall.data.finishedAt).toBeUndefined();
+  it('returns finishedAt as ISO without recalculating stored scores', async () => {
+    db.tryoutAttempt.findFirst.mockResolvedValue({ ...attempt(), finishedAt: date, totalScore: 17 });
+    const body = await (await GET(request(), context)).json();
+    expect(body.attempt.finishedAt).toBe(date.toISOString()); expect(body.attempt.totalScore).toBe(17);
   });
-
-  it('accepts raguRaguFlags only and writes them via upsert (create path)', async () => {
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 0,
-      tiuScore: 0,
-      tkpScore: 0,
-      totalScore: 0,
-    });
-
-    const res = await PUT(
-      makePutReq({ raguRaguFlags: { 0: true, 2: true } }),
-      { params: makeParams('att-1') }
-    );
-    expect(res.status).toBe(200);
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    const upsert = updateCall.data.answers.upsert;
-    expect(upsert).toHaveLength(2);
-    expect(upsert[0].create).toMatchObject({ questionIndex: 0, raguRagu: true, selectedOption: -1 });
-    expect(upsert[0].update).toEqual({ raguRagu: true });
-    expect(upsert[1].create).toMatchObject({ questionIndex: 2, raguRagu: true });
-  });
-
-  it('flag-only write does not touch selectedOption in update clause', async () => {
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 0,
-      tiuScore: 0,
-      tkpScore: 0,
-      totalScore: 0,
-    });
-
-    await PUT(
-      makePutReq({ raguRaguFlags: { 5: false } }),
-      { params: makeParams('att-1') }
-    );
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    const row = updateCall.data.answers.upsert[0];
-    expect(row.update).toEqual({ raguRagu: false });
-    expect(row.update).not.toHaveProperty('selectedOption');
-  });
-
-  it('writes both answers and flags in a single upsert call', async () => {
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 0,
-      tiuScore: 0,
-      tkpScore: 0,
-      totalScore: 0,
-    });
-
-    await PUT(
-      makePutReq({
-        answers: { 0: 2, 1: 3 },
-        raguRaguFlags: { 2: true },
-      }),
-      { params: makeParams('att-1') }
-    );
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    const upsert = updateCall.data.answers.upsert;
-    expect(upsert).toHaveLength(3);
-    const byIdx: Record<number, { update: Record<string, unknown> }> = {};
-    for (const r of upsert) {
-      byIdx[r.where.attemptId_questionIndex.questionIndex] = r;
-    }
-    expect(byIdx[0].update).toEqual({ selectedOption: 2 });
-    expect(byIdx[1].update).toEqual({ selectedOption: 3 });
-    expect(byIdx[2].update).toEqual({ raguRagu: true });
-  });
-
-  it('omitting raguRaguFlags from body does not emit flag upsert rows', async () => {
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 0,
-      tiuScore: 0,
-      tkpScore: 0,
-      totalScore: 0,
-    });
-
-    await PUT(
-      makePutReq({ answers: { 0: 1 } }),
-      { params: makeParams('att-1') }
-    );
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    const upsert = updateCall.data.answers.upsert;
-    expect(upsert).toHaveLength(1);
-    expect(upsert[0].update).toEqual({ selectedOption: 1 });
-  });
-});
-
-describe('PUT /api/tryout-attempts/[attemptId] — timeLeftSeconds', () => {
-  let PUT: (req: NextRequest, ctx: { params: Promise<{ attemptId: string }> }) => Promise<Response>;
-  let GET: (req: NextRequest, ctx: { params: Promise<{ attemptId: string }> }) => Promise<Response>;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    mockAuth.mockResolvedValue(SESSION);
-    mockUpdate.mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
-      id: 'att-1',
-      totalScore: 0,
-      timeLeftSeconds: data.timeLeftSeconds ?? null,
-      finishedAt: null,
-      updatedAt: new Date('2026-01-01T00:00:00Z'),
-      ...data,
-    }));
-    const mod = await import('./route');
-    PUT = mod.PUT;
-    GET = mod.GET;
-  });
-
-  it('PUT with timeLeftSeconds persists it and GET returns it', async () => {
-    // First lookup (PUT ownership check) returns existing attempt with null timer
-    // Second lookup (GET) returns the updated attempt with the new timer value
-    mockFindUnique
-      .mockResolvedValueOnce({
-        id: 'att-1',
-        userId: 'user@test.id',
-        twkScore: 0,
-        tiuScore: 0,
-        tkpScore: 0,
-        totalScore: 0,
-        timeLeftSeconds: null,
-      })
-      .mockResolvedValueOnce({
-        ...makeAttemptWithAnswers([]),
-        timeLeftSeconds: 1234,
-      });
-
-    const putRes = await PUT(
-      makePutReq({ answers: { 0: 1 }, timeLeftSeconds: 1234 }),
-      { params: makeParams('att-1') }
-    );
-    expect(putRes.status).toBe(200);
-    const putData = await putRes.json();
-    expect(putData.attempt.timeLeftSeconds).toBe(1234);
-
-    // Verify the write hit prisma with the clamped value
-    const updateCall = mockUpdate.mock.calls[0][0];
-    expect(updateCall.data.timeLeftSeconds).toBe(1234);
-    // Timer-only/answers-only PUT must not stamp finishedAt
-    expect(updateCall.data.finishedAt).toBeUndefined();
-
-    // GET should return the persisted value
-    const getRes = await GET(makeGetReq(), {
-      params: makeParams('att-1'),
-    });
-    expect(getRes.status).toBe(200);
-    const getData = await getRes.json();
-    expect(getData.attempt.timeLeftSeconds).toBe(1234);
-  });
-
-  it('PUT without timeLeftSeconds leaves the existing value untouched', async () => {
-    mockFindUnique.mockResolvedValue({
-      id: 'att-1',
-      userId: 'user@test.id',
-      twkScore: 0,
-      tiuScore: 0,
-      tkpScore: 0,
-      totalScore: 0,
-      timeLeftSeconds: 777,
-    });
-
-    await PUT(
-      makePutReq({ answers: { 0: 2 } }),
-      { params: makeParams('att-1') }
-    );
-
-    const updateCall = mockUpdate.mock.calls[0][0];
-    // Server must re-send the existing value (preserves it on write)
-    expect(updateCall.data.timeLeftSeconds).toBe(777);
+  it('preserves ownership, active access, and stale-session guards', async () => {
+    db.tryoutAttempt.findFirst.mockResolvedValue(null);
+    expect((await GET(request(), context)).status).toBe(404);
+    db.tryoutAttempt.findFirst.mockResolvedValue(attempt()); db.access.mockResolvedValue(false);
+    expect((await PUT(request({ finish: true }), context)).status).toBe(403);
+    db.auth.mockResolvedValue({ ok: false, response: NextResponse.json({ error: 'stale' }, { status: 401 }) });
+    expect((await GET(request(), context)).status).toBe(401);
+    expect(db.$transaction).not.toHaveBeenCalled();
   });
 });

@@ -402,6 +402,9 @@ export function useLogoConfig() {
 
 /* ── Attempt History (for list page) ───────────────────────────── */
 export interface AttemptHistoryEntry {
+  type?: "SKD" | "SKB";
+  snapshotQuestionCount?: number | null;
+  snapshotDurationMin?: number | null;
   id: string;
   tryoutId: number;
   twkScore: number;
@@ -436,7 +439,7 @@ export function useCreatePackage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { name: string; description?: string; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { name: string; description?: string; benefits?: string[]; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string; endDate?: string }) => {
       const res = await fetch('/api/packages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -457,7 +460,7 @@ export function useUpdatePackage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { id: number; name?: string; description?: string; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { id: number; name?: string; description?: string; benefits?: string[]; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string; endDate?: string }) => {
       const { id, ...body } = data;
       const res = await fetch(`/api/packages/${id}`, {
         method: 'PUT',
@@ -499,7 +502,7 @@ export function useCreateTryout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { name: string; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { name: string; type?: 'SKD' | 'SKB'; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
       const res = await fetch('/api/tryouts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -512,6 +515,7 @@ export function useCreateTryout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
       queryClient.invalidateQueries({ queryKey: ['all-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['package-tryouts'] });
     },
   });
 }
@@ -520,7 +524,7 @@ export function useUpdateTryout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { id: number; name?: string; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { id: number; name?: string; type?: 'SKD' | 'SKB'; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
       const { id, ...body } = data;
       const res = await fetch(`/api/tryouts/${id}`, {
         method: 'PUT',
@@ -534,6 +538,7 @@ export function useUpdateTryout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
       queryClient.invalidateQueries({ queryKey: ['all-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['package-tryouts'] });
     },
   });
 }
@@ -551,6 +556,7 @@ export function useDeleteTryout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
       queryClient.invalidateQueries({ queryKey: ['all-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['package-tryouts'] });
     },
   });
 }
