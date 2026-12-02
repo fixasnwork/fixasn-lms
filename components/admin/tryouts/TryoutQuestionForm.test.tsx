@@ -63,14 +63,15 @@ describe('TryoutQuestionForm', () => {
     expect(screen.getByLabelText('Kategori soal')).toHaveValue('TWK');
     expect(screen.queryByLabelText('Jabatan SKB')).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Pancasila' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Kompetensi bidang' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Kompetensi bidang' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'SKD + SKB' })).not.toBeInTheDocument();
   });
 
-  it('defaults to SKB without categories and includes the tryout position', () => {
+  it('defaults to the SKB category and includes the tryout position', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm tryout={{ ...tryout, type: 'SKB', positionId: 1 }} pending={false} onSave={save} onClose={vi.fn()} />);
     expect(screen.getByLabelText('Tipe soal')).toHaveValue('SKB');
-    expect(screen.queryByLabelText('Kategori soal')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Kategori soal')).toHaveValue('SKB');
     expect(screen.getByLabelText('Jabatan SKB')).toHaveValue(['1']);
     expect(screen.queryByRole('option', { name: 'Pancasila' })).not.toBeInTheDocument();
     fillQuestion();
@@ -85,7 +86,7 @@ describe('TryoutQuestionForm', () => {
     fireEvent.change(screen.getByLabelText('Topik soal'), { target: { value: '11' } });
     fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'SKB' } });
     expect(screen.getByLabelText('Topik soal')).toHaveValue('none');
-    expect(screen.queryByLabelText('Kategori soal')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Kategori soal')).toHaveValue('SKB');
     fillQuestion();
     fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'SKB', usages: ['SKB'], topicId: null, positionIds: [1] }));
@@ -102,7 +103,7 @@ describe('TryoutQuestionForm', () => {
   it('preserves the stored category when editing an existing categorized SKB question', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm tryout={{ ...tryout, type: 'SKB' }} question={{ ...question, usages: ['SKB'], topicId: 11, positionIds: [1, 2] }} pending={false} onSave={save} onClose={vi.fn()} />);
-    expect(screen.queryByLabelText('Kategori soal')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Kategori soal')).toHaveValue('SKB');
     fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'TWK', usages: ['SKB'], topicId: 11, positionIds: [1, 2] }));
@@ -126,44 +127,52 @@ describe('TryoutQuestionForm', () => {
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'SKB', usages: ['SKB'], optionWeights: [5, 0, 0, 0, 0] }));
   });
 
-  it('creates a question for SKD and SKB with multiple position labels', () => {
+  it('creates an SKB question with multiple position labels and only SKB topics', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm pending={false} onSave={save} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'both' } });
-    fireEvent.change(screen.getByLabelText('Kategori soal'), { target: { value: 'TIU' } });
+    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'SKB' } });
+    expect(screen.getByLabelText('Kategori soal')).toHaveValue('SKB');
+    expect(screen.queryByRole('option', { name: 'TWK' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Pancasila' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Topik soal'), { target: { value: '12' } });
     const positions = screen.getByLabelText('Jabatan SKB') as HTMLSelectElement;
     for (const option of positions.options) option.selected = true;
     fireEvent.change(positions);
     fillQuestion();
     fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ usages: ['SKD', 'SKB'], category: 'TIU', positionIds: [1, 2] }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ usages: ['SKB'], category: 'SKB', topicId: 12, positionIds: [1, 2] }));
   });
 
-  it('changes an SKB-only question to dual usage with a valid SKD category', () => {
+  it('clears the SKB topic when switching to SKD and offers only SKD categories', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm defaultType="SKB" pending={false} onSave={save} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'both' } });
+    fireEvent.change(screen.getByLabelText('Topik soal'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'SKD' } });
     expect(screen.getByLabelText('Kategori soal')).toHaveValue('TWK');
+    expect(Array.from((screen.getByLabelText('Kategori soal') as HTMLSelectElement).options, (option) => option.value)).toEqual(['TWK', 'TIU', 'TKP']);
+    expect(screen.getByLabelText('Topik soal')).toHaveValue('none');
+    expect(screen.queryByRole('option', { name: 'Kompetensi bidang' })).not.toBeInTheDocument();
     fillQuestion();
     fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ usages: ['SKD', 'SKB'], category: 'TWK' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ usages: ['SKD'], category: 'TWK', topicId: null }));
   });
 
-  it('keeps a common SKB topic across SKD categories and saves it without changing usages', () => {
+  it('clears a topic from a different SKD category', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm pending={false} onSave={save} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Topik soal'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Topik soal'), { target: { value: '11' } });
     fireEvent.change(screen.getByLabelText('Kategori soal'), { target: { value: 'TIU' } });
-    expect(screen.getByLabelText('Topik soal')).toHaveValue('12');
+    expect(screen.getByLabelText('Topik soal')).toHaveValue('none');
+    expect(screen.queryByRole('option', { name: 'Pancasila' })).not.toBeInTheDocument();
     fillQuestion();
     fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ topicId: 12, category: 'TIU', usages: ['SKD'] }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ topicId: null, category: 'TIU', usages: ['SKD'] }));
   });
 
   it('requires explicitly filling a key before reusing a keyless TKP question in SKB', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm question={{ ...question, category: 'TKP', correctAnswer: null, optionWeights: [5, 4, 3, 2, 1] }} pending={false} onSave={save} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'both' } });
+    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'SKB' } });
     expect(screen.getByLabelText('Kunci jawaban')).toHaveValue('none');
     fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
@@ -171,7 +180,7 @@ describe('TryoutQuestionForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Pilih satu kunci jawaban');
     fireEvent.change(screen.getByLabelText('Kunci jawaban'), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'TKP', usages: ['SKD', 'SKB'], correctAnswer: 2, optionWeights: [5, 4, 3, 2, 1] }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'SKB', usages: ['SKB'], correctAnswer: 2, optionWeights: [5, 4, 3, 2, 1] }));
   });
 
   it('prefills duplicate contents, labels, images and base weights without requiring shared-edit confirmation', () => {

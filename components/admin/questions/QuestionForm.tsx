@@ -26,7 +26,7 @@ export default function QuestionForm({ tryout, question, defaultType = 'SKD', du
   const initialType = tryout?.type ?? defaultType;
   const topics = useQuestionTopics();
   const positions = usePositions();
-  const [type, setType] = useState<TryoutType | 'both'>(question ? (question.usages?.includes('SKD') && question.usages.includes('SKB') ? 'both' : question.category === 'SKB' ? 'SKB' : question.usages?.includes('SKD') ? 'SKD' : question.usages?.includes('SKB') ? 'SKB' : initialType) : initialType);
+  const [type, setType] = useState<TryoutType>(question ? (question.category === 'SKB' ? 'SKB' : question.usages?.includes('SKD') ? 'SKD' : question.usages?.includes('SKB') ? 'SKB' : initialType) : initialType);
   const [category, setCategory] = useState<QuestionCategory>(question?.category ?? (initialType === 'SKB' ? 'SKB' : 'TWK'));
   const [usages, setUsages] = useState<TryoutType[]>(question?.usages ?? [initialType]);
   const [positionIds, setPositionIds] = useState(question?.positionIds ?? (tryout?.positionId ? [tryout?.positionId] : []));
@@ -40,20 +40,21 @@ export default function QuestionForm({ tryout, question, defaultType = 'SKD', du
   const [explanationImage, setExplanationImage] = useState(question?.explanationImage ?? '');
   const [confirmed, setConfirmed] = useState(false);
   const [validation, setValidation] = useState('');
-  const topicOptions = [{ value: 'none', label: 'Belum ditentukan' }, ...(topics.data ?? []).filter((item) => item.category === 'SKB' || item.category === category).map((item) => ({ value: String(item.id), label: item.name }))];
+  const topicCategory = type === 'SKB' ? 'SKB' : category;
+  const topicOptions = [{ value: 'none', label: 'Belum ditentukan' }, ...(topics.data ?? []).filter((item) => item.category === topicCategory).map((item) => ({ value: String(item.id), label: item.name }))];
   if (!topicOptions.some((item) => item.value === topic)) topicOptions.push({ value: topic, label: 'Topik tersimpan (belum tersedia)' });
 
   function changeType(value: string) {
     if (value === type) return;
-    const nextType = value as TryoutType | 'both';
-    const nextUsages: TryoutType[] = nextType === 'both' ? ['SKD', 'SKB'] : [nextType];
+    const nextType = value as TryoutType;
+    const nextUsages: TryoutType[] = [nextType];
     const nextCategory = nextType === 'SKB' ? 'SKB' : category === 'SKB' ? 'TWK' : category;
     const previousDefaults = defaultOptionWeights(tryout?.type === 'SKB' ? 'SKB' : category, answer ?? -1);
     if (weights.every((weight, index) => weight === previousDefaults[index])) setWeights(defaultOptionWeights(tryout?.type === 'SKB' ? 'SKB' : nextCategory, answer ?? -1));
     setType(nextType);
     setUsages(nextUsages);
     setCategory(nextCategory);
-    if (!topics.data?.some((item) => item.id === Number(topic) && (item.category === 'SKB' || item.category === nextCategory))) setTopic('none');
+    if (!topics.data?.some((item) => item.id === Number(topic) && item.category === nextCategory)) setTopic('none');
     setPositionIds((previous) => nextUsages.includes('SKB') ? previous.length ? previous : tryout?.positionId ? [tryout.positionId] : [] : []);
     setValidation('');
   }
@@ -86,12 +87,12 @@ export default function QuestionForm({ tryout, question, defaultType = 'SKD', du
     <DialogHeader><DialogTitle>{editing ? 'Edit Soal' : duplicate ? 'Duplikat Soal' : 'Tambah Soal'}</DialogTitle><DialogDescription>{tryout?.name ?? 'Bank Soal'} · Isi pertanyaan, kelima pilihan jawaban, bobot, dan pembahasan.</DialogDescription></DialogHeader>
     <form onSubmit={save} className="space-y-5"><fieldset disabled={pending} className="min-w-0 space-y-5 disabled:opacity-60">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div><p className="mb-2 text-sm font-medium">Tipe soal</p><AdminSelect label="Tipe soal" value={type} onChange={changeType} options={[{ value: 'SKD', label: 'SKD' }, { value: 'SKB', label: 'SKB' }, { value: 'both', label: 'SKD + SKB' }]} /></div>
-        {type !== 'SKB' && <div><p className="mb-2 text-sm font-medium">Kategori</p><AdminSelect label="Kategori soal" value={category} onChange={(value) => { setCategory(value as QuestionCategory); if (!topics.data?.some((item) => item.id === Number(topic) && (item.category === 'SKB' || item.category === value))) setTopic('none'); setWeights(defaultOptionWeights(tryout?.type === 'SKB' ? 'SKB' : value as QuestionCategory, answer ?? -1)); }} options={['TWK', 'TIU', 'TKP'].map((value) => ({ value, label: value }))} /></div>}
-        {usages.includes('SKB') && <div className={type === 'both' ? 'sm:col-span-2' : ''}><p className="mb-2 text-sm font-medium">Jabatan SKB</p><QuestionPositionSelect multiple positions={positions.data ?? []} value={positionIds} onChange={setPositionIds} disabled={pending || positions.isPending || positions.isError} /><p className="mt-2 text-xs text-slate-500">Opsional, boleh pilih beberapa jabatan. Label jabatan tidak membatasi akses soal.</p>{positions.isError && <p role="alert" className="mt-2 text-xs text-red-700">Jabatan gagal dimuat. <button type="button" className="underline" onClick={() => void positions.refetch()}>Coba lagi</button></p>}</div>}
+        <div><p className="mb-2 text-sm font-medium">Tipe soal</p><AdminSelect label="Tipe soal" value={type} onChange={changeType} options={[{ value: 'SKD', label: 'SKD' }, { value: 'SKB', label: 'SKB' }]} /></div>
+        <div><p className="mb-2 text-sm font-medium">Kategori</p><AdminSelect label="Kategori soal" value={type === 'SKB' ? 'SKB' : category} onChange={(value) => { setCategory(value as QuestionCategory); if (!topics.data?.some((item) => item.id === Number(topic) && item.category === value)) setTopic('none'); setWeights(defaultOptionWeights(tryout?.type === 'SKB' ? 'SKB' : value as QuestionCategory, answer ?? -1)); }} options={(type === 'SKB' ? ['SKB'] : ['TWK', 'TIU', 'TKP']).map((value) => ({ value, label: value }))} /></div>
+        {usages.includes('SKB') && <div><p className="mb-2 text-sm font-medium">Jabatan SKB</p><QuestionPositionSelect multiple positions={positions.data ?? []} value={positionIds} onChange={setPositionIds} disabled={pending || positions.isPending || positions.isError} /><p className="mt-2 text-xs text-slate-500">Opsional, boleh pilih beberapa jabatan. Label jabatan tidak membatasi akses soal.</p>{positions.isError && <p role="alert" className="mt-2 text-xs text-red-700">Jabatan gagal dimuat. <button type="button" className="underline" onClick={() => void positions.refetch()}>Coba lagi</button></p>}</div>}
       </div>
       {tryout && type === 'SKB' && category === 'SKB' && tryout.type !== 'SKB' && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Soal SKB hanya dapat ditambahkan ke tryout SKB.</p>}
-      <div><p className="mb-2 text-sm font-medium">Topik soal</p><QuestionTopicSelect key={`${type}-${category}`} category={type === 'SKB' ? 'SKB' : category} value={topic} onChange={setTopic} options={topicOptions} disabled={pending || topics.isPending || topics.isError} />{topics.isError && <p role="alert" className="mt-2 text-xs text-red-700">Topik gagal dimuat. <button type="button" className="underline" onClick={() => void topics.refetch()}>Coba lagi</button></p>}</div>
+      <div><p className="mb-2 text-sm font-medium">Topik soal</p><QuestionTopicSelect key={`${type}-${category}`} category={topicCategory} value={topic} onChange={setTopic} options={topicOptions} disabled={pending || topics.isPending || topics.isError} />{topics.isError && <p role="alert" className="mt-2 text-xs text-red-700">Topik gagal dimuat. <button type="button" className="underline" onClick={() => void topics.refetch()}>Coba lagi</button></p>}</div>
       <label className="block text-sm font-medium">Pertanyaan<Textarea aria-label="Pertanyaan" value={text} onChange={(event) => setText(event.target.value)} rows={4} className={field} /></label><details className="rounded-xl bg-slate-50 p-3" open={!!image}><summary className="cursor-pointer text-sm font-medium">Gambar pertanyaan</summary><div className="mt-3"><ImageUpload value={image} onChange={setImage} /></div></details>
       <fieldset className="space-y-3"><legend className="mb-2 text-sm font-medium">Pilihan jawaban & {tryout ? 'bobot tryout' : 'bobot dasar'}</legend><p className="text-xs leading-relaxed text-slate-500">{tryout ? 'Bobot hanya berlaku untuk tryout ini. Bobot khusus tetap dipertahankan saat kunci diubah.' : 'Bobot dasar digunakan saat soal ditambahkan ke tryout. Bobot tryout yang sudah ada tetap dipertahankan.'}</p>{options.map((option, index) => <div key={index} className="rounded-xl bg-slate-50 p-4"><div className="grid grid-cols-[minmax(0,1fr)_80px] gap-3"><label className="text-sm font-medium">Pilihan {String.fromCharCode(65 + index)}<Textarea aria-label={`Pilihan ${String.fromCharCode(65 + index)}`} value={option.text} onChange={(event) => setOptions(options.map((item, i) => i === index ? { ...item, text: event.target.value } : item))} className={`${field} bg-white`} /></label><label className="text-sm font-medium">Bobot<Input aria-label={`Bobot ${String.fromCharCode(65 + index)}`} type="number" required min={0} max={2147483647} step={1} value={weights[index]} onChange={(event) => setWeights(weights.map((weight, i) => i === index ? Number(event.target.value) : weight))} className={`${field} bg-white`} /></label></div><details className="mt-3" open={!!option.image}><summary className="cursor-pointer text-xs text-slate-500">Gambar pilihan {String.fromCharCode(65 + index)}</summary><div className="mt-2"><ImageUpload value={option.image} onChange={(value) => setOptions(options.map((item, i) => i === index ? { ...item, image: value } : item))} /></div></details></div>)}</fieldset>
       {(category !== 'TKP' || usages.includes('SKB') || tryout?.type === 'SKB') && <div><p className="mb-2 text-sm font-medium">Kunci jawaban</p><AdminSelect label="Kunci jawaban" value={answer == null ? 'none' : String(answer)} onChange={changeAnswer} options={[{ value: 'none', label: 'Pilih kunci jawaban' }, ...['A', 'B', 'C', 'D', 'E'].map((label, index) => ({ value: String(index), label }))]} /></div>}
