@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
 import { validBenefits } from '@/lib/packageBenefits';
 import { isAccessDuration } from '@/lib/packageAccess';
+import { parsePackageGroupLinks } from '@/lib/packageGroups';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -98,6 +99,8 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
+    const groups = parsePackageGroupLinks(body);
+    if ('error' in groups) return NextResponse.json({ error: groups.error }, { status: 400 });
     if (body.benefits !== undefined && !validBenefits(body.benefits)) return NextResponse.json({ error: 'Isi maksimal 50 benefit, masing-masing 1-300 karakter.' }, { status: 400 });
     const benefits = body.benefits?.map((item: string) => item.trim());
     const name = String(body.name ?? '').trim();
@@ -131,7 +134,7 @@ export async function POST(request: NextRequest) {
     }
 
     const pkg = await prisma.package.create({
-      data: { name, description, benefits: benefits ?? [], price, isTrial, includesVideoPembelajaran, accessDurationMonths, startDate, endDate, tryoutCount: 0 },
+      data: { name, description, benefits: benefits ?? [], ...groups.links, price, isTrial, includesVideoPembelajaran, accessDurationMonths, startDate, endDate, tryoutCount: 0 },
     });
 
     return NextResponse.json({ success: true, package: mapPackage({ ...pkg, tryoutCount: 0 }) }, { status: 201 });

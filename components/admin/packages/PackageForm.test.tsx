@@ -4,6 +4,7 @@ import PackageForm from './PackageForm';
 import type { Package } from '@/lib/types';
 
 const { create, update, notify } = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), notify: vi.fn() }));
+vi.mock('@/hooks/usePackageGroups', () => ({ usePackageGroups: () => ({ data: { hasAccess: true, telegramGroupUrl: 'https://t.me/+existing', whatsappGroupUrl: null }, isPending: false, isError: false }) }));
 vi.mock('@/hooks/useTryoutQueries', () => ({
   useCreatePackage: () => ({ mutate: create, isPending: false, error: null }),
   useUpdatePackage: () => ({ mutate: update, isPending: false, error: null }),
@@ -47,5 +48,14 @@ describe('PackageForm', () => {
     expect(close).toHaveBeenCalledOnce();
     expect(create).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('loads group links for editing and clears removed links explicitly', () => {
+    render(<PackageForm pkg={pkg} onClose={vi.fn()} />);
+    expect(screen.getByLabelText('Link grup Telegram')).toHaveValue('https://t.me/+existing');
+    fireEvent.change(screen.getByLabelText('Link grup Telegram'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Link grup WhatsApp'), { target: { value: 'https://chat.whatsapp.com/InviteCode' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ telegramGroupUrl: null, whatsappGroupUrl: 'https://chat.whatsapp.com/InviteCode' }), expect.any(Object));
   });
 });

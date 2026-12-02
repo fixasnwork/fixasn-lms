@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
 import { validBenefits } from '@/lib/packageBenefits';
 import { isAccessDuration } from '@/lib/packageAccess';
+import { parsePackageGroupLinks } from '@/lib/packageGroups';
 import type { PackageResponse } from '../route';
 
 function parseId(value: string): number | null {
@@ -91,6 +92,8 @@ export async function PUT(
     }
 
     const body = await request.json();
+    const groups = parsePackageGroupLinks(body);
+    if ('error' in groups) return NextResponse.json({ error: groups.error }, { status: 400 });
     if (body.benefits !== undefined && !validBenefits(body.benefits)) return NextResponse.json({ error: 'Isi maksimal 50 benefit, masing-masing 1-300 karakter.' }, { status: 400 });
     const benefits = body.benefits?.map((item: string) => item.trim());
 
@@ -142,6 +145,7 @@ export async function PUT(
         name,
         description,
         ...(benefits !== undefined ? { benefits } : {}),
+        ...groups.links,
         price,
         isTrial,
         includesVideoPembelajaran,

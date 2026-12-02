@@ -5,8 +5,9 @@ import { accessDurationLabel } from '@/lib/packageAccess';
 import type { Package } from '@/lib/types';
 import { Modal } from '@/components/ui';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs';
+import PackageGroups from './PackageGroups';
 
-export default function PackageDetails({ pkg, onClose }: { pkg: Package; onClose: () => void }) {
+export default function PackageDetails({ pkg, onClose, showGroups = false }: { pkg: Package; onClose: () => void; showGroups?: boolean }) {
   const query = usePackageTryouts(pkg.id);
   return <Modal open title={pkg.name} onClose={onClose} width={720}>
     <Tabs defaultValue="information">
@@ -19,6 +20,7 @@ export default function PackageDetails({ pkg, onClose }: { pkg: Package; onClose
         {!pkg.isTrial && <p className="text-sm font-semibold text-brand">Masa akses {accessDurationLabel(pkg.accessDurationMonths)}</p>}
         {!!pkg.benefits?.length && <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">{pkg.benefits.map((benefit, index) => <li key={index}>{benefit}</li>)}</ul>}
         {pkg.includesVideoPembelajaran && <p className="rounded-xl bg-blue-50 p-3 text-sm text-brand">Termasuk akses video pembelajaran.</p>}
+        {showGroups && <PackageGroups packageId={pkg.id} />}
       </TabsContent>
       <TabsContent value="tryouts">
         {query.isPending ? <p role="status" className="text-sm text-slate-500">Memuat daftar tryout...</p> : query.isError ? <div role="alert" className="text-sm text-red-700">Gagal memuat tryout. <button type="button" onClick={() => void query.refetch()} className="min-h-11 rounded px-2 underline">Coba lagi</button></div> : query.data?.length ?

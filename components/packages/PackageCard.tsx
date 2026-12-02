@@ -10,9 +10,11 @@ import { Highlight } from "@/components/landing/Highlight";
 import { accessDurationLabel } from "@/lib/packageAccess";
 import type { Package } from "@/lib/types";
 import PackageDetails from "./PackageDetails";
+import PackageGroups from './PackageGroups';
 import styles from "./PackageCard.module.css";
 
 interface PackageCardProps {
+  showGroups?: boolean;
   pkg: Package;
   actionLabel?: string;
   actionHref?: string;
@@ -21,7 +23,7 @@ interface PackageCardProps {
   actionTone?: "default" | "success";
 }
 
-export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "Beli Paket", actionHref, onAction, actionDisabled = false, actionTone = "default" }: PackageCardProps) {
+export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "Beli Paket", actionHref, onAction, actionDisabled = false, actionTone = "default", showGroups = false }: PackageCardProps) {
   const titleId = useId();
   const [showDetails, setShowDetails] = useState(false);
   const tryouts = (pkg.tryoutCount ?? 0) > 0 || !pkg.includesVideoPembelajaran;
@@ -30,7 +32,7 @@ export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "
 
   return (
     <>
-    {showDetails && <PackageDetails pkg={pkg} onClose={() => setShowDetails(false)} />}
+    {showDetails && <PackageDetails pkg={pkg} showGroups={showGroups} onClose={() => setShowDetails(false)} />}
     <Card data-ui="card" aria-labelledby={titleId} className={cn("h-full min-w-0 rounded-2xl border border-border/80 bg-card py-0 shadow-none ring-0 transition-shadow duration-300 hover:shadow-lg hover:shadow-brand/5", pkg.isTrial && styles.trialCard)}>
       <CardContent className="h-full gap-5 p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -50,6 +52,7 @@ export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "
           {pkg.includesVideoPembelajaran && <li className="flex items-start gap-2"><BookOpen aria-hidden="true" className="mt-1 size-4 shrink-0 text-yellow-600" /><span>Akses video pembelajaran</span></li>}
         </ul>
         <button type="button" onClick={() => setShowDetails(true)} className="min-h-11 w-full cursor-pointer rounded-xl bg-brand/5 px-3 text-sm font-semibold text-brand hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">Lihat Detail Paket</button>
+        {showGroups && <PackageGroups packageId={pkg.id} />}
         <div data-slot="package-card-footer" className="mt-auto flex flex-col gap-4 border-t border-border/70 pt-5">
           {pkg.isTrial ? (
             <span className="inline-flex w-fit items-center gap-2 rounded-full bg-green-100 px-4 py-2 text-xl font-bold tracking-tight text-green-800">

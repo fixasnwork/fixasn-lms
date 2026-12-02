@@ -113,6 +113,8 @@ export interface PackageTryout {
 
 // ── Packages ──────────────────────────────────
 export interface Package {
+  telegramGroupUrl?: string | null;
+  whatsappGroupUrl?: string | null;
   benefits?: string[];
   accessDurationMonths?: number;
   id: number;

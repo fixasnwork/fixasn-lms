@@ -16,6 +16,7 @@ vi.mock("next-auth/react", () => ({
 vi.mock("@/hooks/usePaymentOrders", () => ({
   usePaymentOrders: () => ({ data: [], isPending: false, isError: false }),
 }));
+vi.mock('@/hooks/usePackageGroups', () => ({ usePackageGroups: () => ({ data: { hasAccess: false }, isPending: false, isError: false }) }));
 vi.mock("@/hooks/useTryoutQueries", () => ({
   usePackages: () => ({ data: [
     { id: 1, name: "Paket Tryout", price: 50000, tryoutCount: 5 },

@@ -9,6 +9,8 @@ import { Textarea } from '@/components/shadcn/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog';
 import { useCreatePackage, useUpdatePackage } from '@/hooks/useTryoutQueries';
 import { ACCESS_DURATION_OPTIONS, accessDurationLabel } from '@/lib/packageAccess';
+import { parsePackageGroupLinks } from '@/lib/packageGroups';
+import { usePackageGroups } from '@/hooks/usePackageGroups';
 import type { Package } from '@/lib/types';
 import PackageSelect from './PackageSelect';
 
@@ -26,6 +28,11 @@ const labelClass = 'block text-sm font-medium text-slate-700';
 export default function PackageForm({ pkg, onClose }: { pkg?: Package; onClose: () => void }) {
   const createPackage = useCreatePackage();
   const updatePackage = useUpdatePackage();
+  const groups = usePackageGroups(pkg?.id);
+  const [telegramDraft, setTelegramDraft] = useState<string>();
+  const [whatsappDraft, setWhatsappDraft] = useState<string>();
+  const telegramGroupUrl = telegramDraft ?? groups.data?.telegramGroupUrl ?? pkg?.telegramGroupUrl ?? '';
+  const whatsappGroupUrl = whatsappDraft ?? groups.data?.whatsappGroupUrl ?? pkg?.whatsappGroupUrl ?? '';
   const [name, setName] = useState(pkg?.name ?? '');
   const [description, setDescription] = useState(pkg?.description ?? '');
   const [price, setPrice] = useState(String(pkg?.price ?? 0));
@@ -50,6 +57,9 @@ export default function PackageForm({ pkg, onClose }: { pkg?: Package; onClose: 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    if (pkg && (groups.isPending || groups.isError)) return;
+    const groupLinks = parsePackageGroupLinks({ telegramGroupUrl, whatsappGroupUrl });
+    if ('error' in groupLinks) { setValidation(groupLinks.error); return; }
     if (!name.trim()) { setValidation('Nama paket wajib diisi.'); return; }
     if (!Number.isSafeInteger(Number(price)) || Number(price) < 0) { setValidation('Harga harus berupa bilangan bulat minimal 0.'); return; }
     if (startDate && endDate && new Date(startDate) >= new Date(endDate)) {
@@ -58,6 +68,7 @@ export default function PackageForm({ pkg, onClose }: { pkg?: Package; onClose: 
     setValidation('');
     const data = {
       name: name.trim(), description: description.trim(), price: Number(price),
+      ...groupLinks.links,
       benefits: benefits.map((benefit) => benefit.trim()).filter(Boolean),
       isTrial, includesVideoPembelajaran: includesVideo, accessDurationMonths: duration,
       startDate: startDate ? new Date(startDate).toISOString() : null,
@@ -91,6 +102,14 @@ export default function PackageForm({ pkg, onClose }: { pkg?: Package; onClose: 
               <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-blue-50 p-4 text-sm"><input type="checkbox" checked={includesVideo} onChange={(e) => setIncludesVideo(e.target.checked)} className="mt-0.5 size-4 accent-brand" /><span><span className="block font-medium">Video Pembelajaran</span><span className="mt-1 block text-xs text-slate-500">Sertakan akses katalog video belajar.</span></span></label>
             </div>
             <fieldset className="space-y-3">
+              <legend className="mb-2 text-sm font-semibold text-slate-800">Grup peserta</legend>
+              <p className="text-xs leading-relaxed text-slate-500">Opsional. Link hanya tersedia bagi peserta dengan akses paket aktif setelah pembelian atau enroll.</p>
+              {pkg && groups.isPending && <p role="status" className="text-sm text-slate-500">Memuat link grup...</p>}
+              {pkg && groups.isError && <p role="alert" className="text-sm text-red-700">Link grup gagal dimuat. <button type="button" className="underline" onClick={() => void groups.refetch()}>Coba lagi</button></p>}
+              <label className={labelClass}>Link grup Telegram<Input type="url" maxLength={2048} value={telegramGroupUrl} onChange={(event) => setTelegramDraft(event.target.value)} placeholder="https://t.me/+..." disabled={!!pkg && (groups.isPending || groups.isError)} className={fieldClass} /></label>
+              <label className={labelClass}>Link grup WhatsApp<Input type="url" maxLength={2048} value={whatsappGroupUrl} onChange={(event) => setWhatsappDraft(event.target.value)} placeholder="https://chat.whatsapp.com/..." disabled={!!pkg && (groups.isPending || groups.isError)} className={fieldClass} /></label>
+            </fieldset>
+            <fieldset className="space-y-3">
               <legend className="mb-2 text-sm font-semibold text-slate-800">Benefit paket</legend>
               <p className="text-xs text-slate-500">Ditampilkan kepada peserta sesuai urutan berikut.</p>
               {benefits.map((benefit, index) => <div key={index} className="flex items-center gap-1">
@@ -113,7 +132,7 @@ export default function PackageForm({ pkg, onClose }: { pkg?: Package; onClose: 
           {(validation || error) && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{validation || error?.message}</p>}
           <DialogFooter>
             <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>Batal</Button>
-            <Button type="submit" disabled={pending} className="bg-brand text-white hover:bg-brand-secondary">{pending ? 'Menyimpan...' : pkg ? 'Simpan Perubahan' : 'Tambah Paket'}</Button>
+            <Button type="submit" disabled={pending || (!!pkg && (groups.isPending || groups.isError))} className="bg-brand text-white hover:bg-brand-secondary">{pending ? 'Menyimpan...' : pkg ? 'Simpan Perubahan' : 'Tambah Paket'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -5,6 +5,7 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import prisma from '@/lib/prisma';
 import { makeQueryClient } from '@/lib/queryClient';
 import UserSidebar from '@/components/layouts/UserSidebar';
+import FloatingGroupMenu from '@/components/packages/FloatingGroupMenu';
 import { SidebarProvider } from '@/components/shadcn/sidebar';
 import { TooltipProvider } from '@/components/shadcn/tooltip';
 
@@ -49,6 +50,7 @@ export default async function DashboardLayout({
       queryKey: ['packages'],
       queryFn: async () => {
         const data = await prisma.package.findMany({
+          omit: { telegramGroupUrl: true, whatsappGroupUrl: true },
           where: { deletedAt: null },
           orderBy: { id: 'asc' },
           include: { _count: { select: { packageTryouts: true } } },
@@ -83,6 +85,7 @@ export default async function DashboardLayout({
             {children}
           </HydrationBoundary>
         </main>
+        <FloatingGroupMenu />
       </SidebarProvider>
     </TooltipProvider>
   );

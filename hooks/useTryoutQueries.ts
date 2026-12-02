@@ -452,7 +452,7 @@ export function useCreatePackage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { name: string; description?: string; benefits?: string[]; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string | null; endDate?: string | null }) => {
+    mutationFn: async (data: { name: string; description?: string; benefits?: string[]; telegramGroupUrl?: string | null; whatsappGroupUrl?: string | null; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string | null; endDate?: string | null }) => {
       const res = await fetch('/api/packages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -465,6 +465,7 @@ export function useCreatePackage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packages'] });
       queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
+      queryClient.invalidateQueries({ queryKey: ['package-groups'] });
       queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
     },
   });
@@ -474,7 +475,7 @@ export function useUpdatePackage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { id: number; name?: string; description?: string; benefits?: string[]; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string | null; endDate?: string | null }) => {
+    mutationFn: async (data: { id: number; name?: string; description?: string; benefits?: string[]; telegramGroupUrl?: string | null; whatsappGroupUrl?: string | null; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string | null; endDate?: string | null }) => {
       const { id, ...body } = data;
       const res = await fetch(`/api/packages/${id}`, {
         method: 'PUT',
@@ -487,6 +488,7 @@ export function useUpdatePackage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packages'] });
+      queryClient.invalidateQueries({ queryKey: ['package-groups'] });
     },
   });
 }
@@ -507,6 +509,7 @@ export function useDeletePackage() {
       );
       queryClient.invalidateQueries({ queryKey: ['packages'] });
       queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
+      queryClient.invalidateQueries({ queryKey: ['package-groups'] });
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
     },
   });

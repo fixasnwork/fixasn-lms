@@ -101,6 +101,8 @@ model Package {
   price       Int      @default(0)
   description String   @default("") @db.Text
   benefits    String[] @default([])
+  telegramGroupUrl String? @db.Text
+  whatsappGroupUrl String? @db.Text
   isTrial     Boolean  @default(false)
   // When true, an active (non-rejected, non-expired) UserPurchase on this package
   // grants the user access to the /video catalog. Default false preserves existing
