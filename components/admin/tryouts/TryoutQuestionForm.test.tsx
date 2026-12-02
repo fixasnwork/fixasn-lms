@@ -116,4 +116,21 @@ describe('TryoutQuestionForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ positionIds: [2] }));
   });
+
+  it('creates SKB questions in the global bank without requiring a target tryout', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm pending={false} onSave={save} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'SKB' } });
+    fillQuestion();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'SKB', usages: ['SKB'], optionWeights: [5, 0, 0, 0, 0] }));
+  });
+
+  it('prefills duplicate contents, labels, images and base weights without requiring shared-edit confirmation', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm question={{ ...question, optionWeights: undefined, questionImage: 'https://example.com/question.png', explanationImage: 'https://example.com/explanation.png', positionIds: [1, 2] }} duplicate pending={false} onSave={save} onClose={vi.fn()} />);
+    expect(screen.queryByRole('checkbox', { name: /^Saya memahami/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Duplikat' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ question: 'Pertanyaan bersama', questionImage: 'https://example.com/question.png', explanationImage: 'https://example.com/explanation.png', positionIds: [1, 2], optionWeights: [9, 0, 0, 0, 0], confirmSharedEdit: false }));
+  });
 });

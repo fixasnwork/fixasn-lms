@@ -7,6 +7,7 @@ export interface QuestionOptionInput {
   tkpValue?: number | null;
 }
 export interface AdminQuestionInput {
+  confirmSharedEdit?: boolean;
   category?: string;
   usages?: string[];
   positionIds?: number[];

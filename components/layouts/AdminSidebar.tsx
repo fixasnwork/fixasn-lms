@@ -23,13 +23,13 @@ export default function AdminSidebar() {
 
   const navItems: NavItem[] = [
     { id: 'dashboard', icon: '📊', label: 'Dashboard' },
-    { id: 'soal', icon: '📝', label: 'Bank Soal' },
-    { id: 'payments', icon: '💳', label: 'Pembayaran' },
     { id: 'packages', icon: '📦', label: 'Paket' },
     { id: 'tryouts', icon: '🎯', label: 'Tryout' },
-    { id: 'settings', icon: '⚙️', label: 'Pengaturan' },
+    { id: 'soal', icon: '📝', label: 'Bank Soal' },
     { id: 'video', icon: '🎬', label: 'Video Belajar' },
+    { id: 'payments', icon: '💳', label: 'Pembayaran' },
     { id: 'landing', icon: '🌐', label: 'Landing Page' },
+    { id: 'settings', icon: '⚙️', label: 'Pengaturan' },
   ];
   const primaryMobileItems = navItems.slice(0, 3);
   const moreMobileItems = navItems.slice(3);

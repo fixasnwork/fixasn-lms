@@ -145,10 +145,6 @@ async function saveQuestion(request: NextRequest, editing: boolean) {
   if (error) return NextResponse.json({ error }, { status: 400 });
   const id = Number(raw.id);
   if (editing && (!Number.isInteger(id) || id <= 0)) return NextResponse.json({ error: 'ID soal tidak valid.' }, { status: 400 });
-  if (editing) {
-    const linked = await prisma.tryoutQuestion.count({ where: { questionId: id } });
-    if (linked) return NextResponse.json({ error: 'Edit soal yang digunakan tryout melalui Bank Soal agar bobot per tryout tetap terjaga.' }, { status: 409 });
-  }
   const data = {
     category: body.category ?? 'TWK', usages: body.usages ?? (body.category === 'SKB' ? ['SKB'] : ['SKD']),
     topicId: body.topicId ?? null, question: body.question?.trim() ?? '', questionImage: body.questionImage || null,
@@ -156,14 +152,32 @@ async function saveQuestion(request: NextRequest, editing: boolean) {
   };
   try {
     const question = await prisma.$transaction(async (tx) => {
+      if (editing) {
+        const previous = await tx.question.findUnique({ where: { id, deletedAt: null }, include: { options: { orderBy: { optionIndex: 'asc' } }, tryoutQuestions: { include: { tryout: { select: { type: true } } } } } });
+        if (!previous) throw new Error('Soal sudah tidak tersedia. Muat ulang bank soal.');
+        if (previous.tryoutQuestions.length && raw.confirmSharedEdit !== true) throw new Error('Konfirmasi perubahan soal yang digunakan tryout terlebih dahulu.');
+        if (previous.tryoutQuestions.some((link) => link.tryout.type === 'SKD' ? data.category === 'SKB' : data.correctAnswer == null)) {
+          throw new Error('Perubahan ini tidak sesuai dengan tryout yang memakai soal. Periksa kategori dan kunci jawaban.');
+        }
+        // Freeze legacy fallback scores before changing the bank's default weights or key.
+        // Explicit per-tryout weights are never overwritten by bank edits.
+        for (const link of previous.tryoutQuestions) {
+          if (link.optionWeights.length === 5) continue;
+          const optionWeights = Array.from({ length: 5 }, (_, index) => link.tryout.type === 'SKB' && previous.category !== 'SKB'
+            ? index === previous.correctAnswer ? 5 : 0
+            : previous.options[index]?.tkpValue ?? (previous.category === 'TKP' ? 0 : index === previous.correctAnswer ? (previous.category === 'SKB' ? 5 : 1) : 0));
+          await tx.tryoutQuestion.update({ where: { id: link.id }, data: { optionWeights } });
+        }
+      }
       const row = editing ? await tx.question.update({ where: { id, deletedAt: null }, data: { ...data, positions: { deleteMany: {}, ...questionPositionCreate(body) } } }) : await tx.question.create({ data: { ...data, positions: questionPositionCreate(body) } });
       if (editing) await tx.questionOption.deleteMany({ where: { questionId: row.id } });
       await tx.questionOption.createMany({ data: normalizeOptions(body).map((option, index) => ({ questionId: row.id, optionIndex: index, optionText: option.optionText, optionImage: option.optionImage, tkpValue: option.tkpValue })) });
       return tx.question.findUniqueOrThrow({ where: { id: row.id }, include: { options: { orderBy: { optionIndex: 'asc' } }, positions: true } });
-    });
+    }, { isolationLevel: 'Serializable' });
     return NextResponse.json({ success: true, question: { ...question, positionIds: question.positions.map((link) => link.positionId) } }, { status: editing ? 200 : 201 });
-  } catch {
-    return NextResponse.json({ error: 'Gagal menyimpan soal. Muat ulang dan coba lagi.' }, { status: 409 });
+  } catch (error) {
+    const message = error instanceof Error && !('code' in error) ? error.message : 'Gagal menyimpan soal. Muat ulang dan coba lagi.';
+    return NextResponse.json({ error: message }, { status: 409 });
   }
 }
 export async function POST(request: NextRequest) { return saveQuestion(request, false); }
@@ -173,7 +187,15 @@ export async function DELETE(request: NextRequest) {
   if (authError) return authError;
   const id = Number(request.nextUrl.searchParams.get('id'));
   if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'ID soal tidak valid.' }, { status: 400 });
-  if (await prisma.tryoutQuestion.count({ where: { questionId: id } })) return NextResponse.json({ error: 'Lepaskan soal dari semua tryout sebelum menghapusnya dari bank.' }, { status: 409 });
-  await prisma.question.update({ where: { id }, data: { deletedAt: new Date() } });
-  return NextResponse.json({ success: true });
+  try {
+    const deleted = await prisma.$transaction(async (tx) => {
+      if (await tx.tryoutQuestion.count({ where: { questionId: id } })) return false;
+      await tx.question.update({ where: { id, deletedAt: null }, data: { deletedAt: new Date() } });
+      return true;
+    }, { isolationLevel: 'Serializable' });
+    if (!deleted) return NextResponse.json({ error: 'Lepaskan soal dari semua tryout sebelum menghapusnya dari bank.' }, { status: 409 });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: 'Gagal menghapus soal. Muat ulang dan coba lagi.' }, { status: 409 });
+  }
 }

@@ -11,8 +11,8 @@ import type { Position } from '@/lib/types';
 
 interface PositionOption { id: number; label: string }
 
-export default function QuestionPositionSelect({ positions, value, onChange, disabled }: {
-  positions: Position[]; value: number[]; onChange: (ids: number[]) => void; disabled: boolean;
+export default function QuestionPositionSelect({ positions, value, onChange, disabled, onCreated }: {
+  positions: Position[]; value: number[]; onChange: (ids: number[]) => void; disabled: boolean; onCreated?: (position: Position) => void;
 }) {
   const save = useSavePosition();
   const [search, setSearch] = useState('');
@@ -52,6 +52,7 @@ export default function QuestionPositionSelect({ positions, value, onChange, dis
     }
     save.mutate({ name: normalized }, { onSuccess: (position) => {
       setCreated((previous) => [...previous.filter((item) => item.id !== position.id), position]);
+      onCreated?.(position);
       onChange([position.id]);
       setSearch('');
       setCreating(false);
@@ -67,7 +68,7 @@ export default function QuestionPositionSelect({ positions, value, onChange, dis
     <ComboboxContent><ComboboxEmpty>Jabatan tidak ditemukan.</ComboboxEmpty><ComboboxList>{(option: PositionOption) => <ComboboxItem key={option.id} value={option}>{option.label}</ComboboxItem>}</ComboboxList>{noMatch && <div className="p-2"><Button type="button" className="w-full justify-start whitespace-normal bg-primary text-left text-primary-foreground hover:bg-primary/90" disabled={disabled || save.isPending} onClick={openCreate}><Plus aria-hidden="true" />Tambah jabatan “{query}”</Button></div>}</ComboboxContent>
     </Combobox></div></div>
     {creating && <Dialog open onOpenChange={(next) => { if (!next && !save.isPending) setCreating(false); }}><DialogContent overlayClassName="bg-black/40 backdrop-blur-none supports-backdrop-filter:backdrop-blur-none" className="rounded-2xl ring-0" showCloseButton={!save.isPending}>
-      <DialogHeader><DialogTitle>Tambah Jabatan SKB</DialogTitle><DialogDescription>Jabatan baru akan langsung dipilih untuk soal ini.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Tambah Jabatan SKB</DialogTitle><DialogDescription>Jabatan baru akan langsung dipilih.</DialogDescription></DialogHeader>
       <form onSubmit={createPosition} className="space-y-5"><label className="block text-sm font-medium">Nama jabatan<Input autoFocus required maxLength={120} value={name} disabled={save.isPending} onChange={(event) => { setName(event.target.value); setValidation(''); }} placeholder="Contoh: Perawat" className="mt-2 h-11 rounded-xl border-0 bg-slate-100 shadow-none" /></label>{(validation || save.error) && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{validation || save.error?.message}</p>}<DialogFooter><Button type="button" variant="secondary" disabled={save.isPending} onClick={() => setCreating(false)}>Batal</Button><Button type="submit" disabled={save.isPending || !name.trim()}>{save.isPending ? 'Menyimpan...' : 'Simpan Jabatan'}</Button></DialogFooter></form>
     </DialogContent></Dialog>}
   </>;

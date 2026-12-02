@@ -3,11 +3,12 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import AdminSelect from '@/components/admin/AdminSelect';
+import QuestionPositionSelect from './QuestionPositionSelect';
 import { Button } from '@/components/shadcn/button';
 import { Input } from '@/components/shadcn/input';
 import { usePositions } from '@/hooks/usePositions';
 import { useCreateTryout, useUpdateTryout } from '@/hooks/useTryoutQueries';
-import type { Tryout, TryoutType } from '@/lib/types';
+import type { Position, Tryout, TryoutType } from '@/lib/types';
 
 function localDatetime(iso: string | null | undefined) {
   if (!iso) return '';
@@ -27,6 +28,7 @@ export default function TryoutForm({ tryout, onClose, onSaved }: { tryout?: Tryo
   const [name, setName] = useState(tryout?.name ?? '');
   const [type, setType] = useState<TryoutType>(tryout?.type ?? 'SKD');
   const [positionId, setPositionId] = useState(String(tryout?.positionId ?? 'none'));
+  const [createdPositions, setCreatedPositions] = useState<Position[]>([]);
   const [duration, setDuration] = useState(String(tryout?.durationMin ?? 100));
   const [order, setOrder] = useState(String(tryout?.sortOrder ?? 0));
   const [isTrial, setIsTrial] = useState(Boolean(tryout?.isTrial));
@@ -35,7 +37,10 @@ export default function TryoutForm({ tryout, onClose, onSaved }: { tryout?: Tryo
   const [validation, setValidation] = useState('');
   const pending = create.isPending || update.isPending;
   const error = create.error || update.error;
-  const eligiblePositions = positions.data?.filter((position) => position.isActive || position.id === tryout?.positionId) ?? [];
+  const positionMap = new Map(createdPositions.map((position) => [position.id, position]));
+  for (const position of positions.data ?? []) positionMap.set(position.id, position);
+  const allPositions = [...positionMap.values()];
+  const eligiblePositions = allPositions.filter((position) => position.isActive || position.id === tryout?.positionId);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,7 +69,7 @@ export default function TryoutForm({ tryout, onClose, onSaved }: { tryout?: Tryo
           <label className={labelClass}>Nama tryout<Input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Tryout SKD 01" className={inputClass} /></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <div><p className={`${labelClass} mb-2`}>Tipe tryout</p><AdminSelect label="Tipe tryout" value={type} onChange={(value) => { setType(value as TryoutType); setPositionId(String(tryout?.positionId ?? 'none')); }} options={[{ value: 'SKD', label: 'SKD' }, { value: 'SKB', label: 'SKB' }]} /></div>
-            {type === 'SKB' && <div><p className={`${labelClass} mb-2`}>Jabatan SKB</p><AdminSelect label="Jabatan SKB" value={positionId} onChange={setPositionId} options={[{ value: 'none', label: positions.isPending ? 'Memuat jabatan...' : 'Pilih jabatan' }, ...eligiblePositions.map((position) => ({ value: String(position.id), label: `${position.name}${!position.isActive ? ' (Nonaktif)' : ''}` }))]} />{positions.isError && <p role="alert" className="mt-2 text-xs text-red-700">Gagal memuat jabatan. <button type="button" className="underline" onClick={() => void positions.refetch()}>Coba lagi</button></p>}{!positions.isPending && !positions.isError && eligiblePositions.length === 0 && <p className="mt-2 text-xs text-slate-500">Tambahkan jabatan melalui Kelola Jabatan SKB.</p>}</div>}
+            {type === 'SKB' && <div><p className={`${labelClass} mb-2`}>Jabatan SKB</p><QuestionPositionSelect positions={allPositions} value={positionId === 'none' ? [] : [Number(positionId)]} onChange={(ids) => setPositionId(String(ids[0] ?? 'none'))} onCreated={(position) => setCreatedPositions((previous) => [...previous.filter((item) => item.id !== position.id), position])} disabled={pending || positions.isPending || positions.isError} />{positions.isError && <p role="alert" className="mt-2 text-xs text-red-700">Gagal memuat jabatan. <button type="button" className="underline" onClick={() => void positions.refetch()}>Coba lagi</button></p>}<p className="mt-2 text-xs text-slate-500">Wajib pilih satu jabatan. Cari nama baru untuk menambahkan jabatan.</p></div>}
           </div>
           {tryout && <p className="rounded-xl bg-blue-50 p-3 text-xs leading-relaxed text-blue-700">Tipe tryout hanya dapat diubah jika belum memiliki soal dan riwayat peserta.</p>}
           <div className="grid grid-cols-2 gap-4">
