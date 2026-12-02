@@ -5,14 +5,15 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ArrowLeft, BookOpen, Clock3, CreditCard } from 'lucide-react';
+import { ArrowLeft, CreditCard } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/shadcn/button';
 import PageLoading from '@/components/ui/PageLoading';
+import PackageDetailsContent from '@/components/packages/PackageDetailsContent';
 import { useLogoConfig, usePackages, useUserPayments } from '@/hooks/useTryoutQueries';
 import { useCheckout, usePaymentOrders } from '@/hooks/usePaymentOrders';
 import { PAYMENT_METHODS, calculateAdminFee, type PaymentMethodCode } from '@/lib/paymentMethods';
 import { OPEN_ORDER_STATUSES } from '@/lib/paymentOrderTypes';
-import { accessDurationLabel, hasPaymentAccess } from '@/lib/packageAccess';
+import { hasPaymentAccess } from '@/lib/packageAccess';
 import { isAvailable } from '@/lib/availability';
 import { waMeLink } from '@/lib/utils';
 import ManualPaymentPage from '@/components/payments/ManualPaymentPage';
@@ -52,17 +53,11 @@ function PaymentContent({ packageId }: { packageId: number }) {
 
   return <div className="mx-auto max-w-6xl space-y-6">
     <Link href="/buy" className="inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-primary focus-visible:outline-2"><ArrowLeft className="size-4" />Kembali ke Beli Paket</Link>
-    <header><p className="mb-3 text-sm font-medium text-primary">Detail Paket</p><h1 className="text-3xl font-semibold tracking-tight text-brand-dark">{pkg.name}</h1><p className="mt-4 text-sm leading-7 text-muted-foreground">{pkg.description}</p></header>
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-        <section className={surface}>
-          <h2 className="text-lg font-semibold text-brand-dark">Isi paket belajarmu</h2>
-          <div className="mt-5 space-y-4 text-sm">
-            <p>{pkg.tryoutCount ?? 0} tryout</p>
-            {!!pkg.tryoutCount && <p className="text-muted-foreground">Jumlah soal dan durasi mengikuti setiap tryout.</p>}
-            <p className="flex items-center gap-2"><Clock3 className="size-4 text-amber-600" />Akses {accessDurationLabel(pkg.accessDurationMonths)}</p>
-            {pkg.includesVideoPembelajaran && <p className="flex items-center gap-2"><BookOpen className="size-4 text-emerald-600" />Video pembelajaran</p>}
-            <p className="leading-6 text-muted-foreground">Masa akses dimulai setelah pembayaran berhasil dikonfirmasi oleh sistem.</p>
-          </div>
+    <header><p className="mb-3 text-sm font-medium text-primary">Detail Paket</p><h1 className="text-3xl font-semibold tracking-tight text-brand-dark">{pkg.name}</h1><p className="mt-4 text-sm leading-7 text-muted-foreground">Kenali isi paket dan pilih latihan untuk mendukung persiapanmu.</p></header>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
+        <section aria-label="Isi paket belajarmu" className={surface}>
+          <PackageDetailsContent key={pkg.id} pkg={pkg} />
+          <p className="mt-6 text-xs leading-6 text-muted-foreground">Masa akses dimulai setelah pembayaran berhasil dikonfirmasi oleh sistem.</p>
         </section>
       <aside className={`${surface} space-y-6 lg:sticky lg:top-6`}>
         {!active && !manualPending && !openOrder && <div>

@@ -38,7 +38,7 @@ describe("PackagesSection trial visibility", () => {
     const pkg = { ...trial, id: 7, name: 'Owned package', isTrial: false, endDate: '2020-02-01T00:00:00Z' };
     render(<PackagesSection variant="dashboard" packages={[pkg]} ownedPackageIds={[7]} logoConfig={{ paketTitle: 'Paket', paketSubtitle: '' }} />);
     expect(screen.getByRole('heading', { name: 'Owned package' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lihat Detail Paket' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lihat Detail Paket' })).not.toBeInTheDocument();
   });
   it.each(["landing", "dashboard"] as const)("shows active trials in the %s catalog and Tryout SKD tab", (variant) => {
     const onRegister = vi.fn();
