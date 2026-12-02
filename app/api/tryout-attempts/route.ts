@@ -119,6 +119,7 @@ export async function POST(request: NextRequest) {
     await lockSnapshotQuestions(tx, tryoutId);
     const source = await tx.tryout.findUniqueOrThrow({ where: { id: tryoutId }, include: snapshotInclude });
     const snapshot = makeTryoutSnapshot(source);
+    if (!snapshot.questions.length) return { error: 'Soal tryout belum tersedia.', status: 409, reason: 'no_questions' };
     const scoreError = snapshotScoreError(snapshot);
     if (scoreError) return { error: scoreError };
     if (answerRows.some((answer) => !Number.isInteger(answer.questionIndex) || answer.questionIndex < 0 || answer.questionIndex >= snapshot.questions.length || !Number.isInteger(answer.selectedOption) || answer.selectedOption < -1 || answer.selectedOption >= snapshot.questions[answer.questionIndex].options.length)) return { error: 'Jawaban tidak valid.' };
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
     });
   });
 
-  if ('error' in attempt) return NextResponse.json({ error: attempt.error }, { status: 400 });
+  if ('error' in attempt) return NextResponse.json({ error: attempt.error, ...(attempt.reason ? { reason: attempt.reason, retryable: false } : {}) }, { status: attempt.status ?? 400 });
   return NextResponse.json({
     success: true,
     attempt: { ...attempt, snapshot: undefined },

@@ -2,9 +2,10 @@ vi.mock('@/lib/routeAuth', () => ({ requireActiveSession: vi.fn().mockResolvedVa
 vi.mock('@/lib/packageAccessServer', () => ({ hasTryoutAccess: vi.fn().mockResolvedValue(true) }));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+const { snapshotMock } = vi.hoisted(() => ({ snapshotMock: vi.fn() }));
 vi.mock('@/lib/tryoutSnapshot', () => ({
   snapshotInclude: {}, snapshotJson: (value: unknown) => value,
-  makeTryoutSnapshot: () => ({ snapshotVersion: 1, questions: [{ options: Array(5).fill({}) }] }),
+  makeTryoutSnapshot: snapshotMock,
   lockSnapshotQuestions: vi.fn(), snapshotScoreError: () => null,
 }));
 function createDb() {
@@ -87,6 +88,7 @@ describe('POST /api/tryout-attempts — availability gate', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    snapshotMock.mockReturnValue({ snapshotVersion: 1, questions: [{ options: Array(5).fill({}) }] });
     mockCreate.mockResolvedValue(MOCK_ATTEMPT);
     vi.resetModules();
     vi.doMock('@/lib/prisma', () => ({
@@ -115,6 +117,17 @@ describe('POST /api/tryout-attempts — availability gate', () => {
     expect(await res.json()).toEqual({
       error: 'Soal tryout belum tersedia.', reason: 'no_questions', retryable: false,
     });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a tryout emptied between the initial read and the locked snapshot read', async () => {
+    const emptied = makeTryout(undefined, { _count: { tryoutQuestions: 0 }, tryoutQuestions: [] });
+    mockFindUnique.mockResolvedValueOnce(makeTryout()).mockResolvedValueOnce(emptied);
+    snapshotMock.mockReturnValueOnce({ snapshotVersion: 1, questions: [] });
+    const res = await POST(makePostReq(BASE_BODY));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'Soal tryout belum tersedia.', reason: 'no_questions', retryable: false });
+    expect(snapshotMock).toHaveBeenCalledWith(emptied);
     expect(mockCreate).not.toHaveBeenCalled();
   });
 

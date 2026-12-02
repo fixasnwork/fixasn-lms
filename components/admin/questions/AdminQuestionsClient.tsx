@@ -45,7 +45,7 @@ export default function AdminQuestionsClient() {
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / (data?.pageSize ?? 20)), filters.page);
   const filtered = !!search.trim() || Object.entries(filters).some(([key, value]) => !['page', 'search'].includes(key) && value !== 'all');
-  const filterTopics = (topics.data ?? []).filter((topic) => filters.usage === 'SKB' ? topic.category === 'SKB' : filters.category !== 'all' ? topic.category === filters.category : filters.usage === 'SKD' ? topic.category !== 'SKB' : true);
+  const filterTopics = (topics.data ?? []).filter((topic) => topic.category === 'SKB' || filters.usage === 'SKB' || filters.category === 'all' || topic.category === filters.category);
 
   function changeFilter(key: keyof QuestionCatalogFilters, value: string) {
     setFilters((previous) => ({ ...previous, [key]: value, page: 1,

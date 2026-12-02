@@ -10,7 +10,7 @@ vi.mock('./QuestionTopicSelect', () => ({
   default: ({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) => <select aria-label="Topik soal" value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
 }));
 vi.mock('./QuestionPositionSelect', () => ({
-  default: ({ value, onChange }: { value: number[]; onChange: (ids: number[]) => void }) => <select aria-label="Jabatan SKB" value={String(value[0] ?? 'none')} onChange={(event) => onChange(event.target.value === 'none' ? [] : [Number(event.target.value)])}><option value="none">Belum ditentukan</option><option value="1">Perawat</option><option value="2">Analis</option></select>,
+  default: ({ value, onChange, multiple }: { value: number[]; onChange: (ids: number[]) => void; multiple?: boolean }) => <select aria-label="Jabatan SKB" multiple={multiple} value={multiple ? value.map(String) : String(value[0] ?? 'none')} onChange={(event) => onChange([...event.target.selectedOptions].map((option) => Number(option.value)).filter(Boolean))}><option value="1">Perawat</option><option value="2">Analis</option></select>,
 }));
 vi.mock('@/components/admin/AdminSelect', () => ({
   default: ({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) => <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
@@ -63,7 +63,7 @@ describe('TryoutQuestionForm', () => {
     expect(screen.getByLabelText('Kategori soal')).toHaveValue('TWK');
     expect(screen.queryByLabelText('Jabatan SKB')).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Pancasila' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Kompetensi bidang' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Kompetensi bidang' })).toBeInTheDocument();
   });
 
   it('defaults to SKB without categories and includes the tryout position', () => {
@@ -71,7 +71,7 @@ describe('TryoutQuestionForm', () => {
     render(<TryoutQuestionForm tryout={{ ...tryout, type: 'SKB', positionId: 1 }} pending={false} onSave={save} onClose={vi.fn()} />);
     expect(screen.getByLabelText('Tipe soal')).toHaveValue('SKB');
     expect(screen.queryByLabelText('Kategori soal')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Jabatan SKB')).toHaveValue('1');
+    expect(screen.getByLabelText('Jabatan SKB')).toHaveValue(['1']);
     expect(screen.queryByRole('option', { name: 'Pancasila' })).not.toBeInTheDocument();
     fillQuestion();
     fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
@@ -124,6 +124,54 @@ describe('TryoutQuestionForm', () => {
     fillQuestion();
     fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'SKB', usages: ['SKB'], optionWeights: [5, 0, 0, 0, 0] }));
+  });
+
+  it('creates a question for SKD and SKB with multiple position labels', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm pending={false} onSave={save} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'both' } });
+    fireEvent.change(screen.getByLabelText('Kategori soal'), { target: { value: 'TIU' } });
+    const positions = screen.getByLabelText('Jabatan SKB') as HTMLSelectElement;
+    for (const option of positions.options) option.selected = true;
+    fireEvent.change(positions);
+    fillQuestion();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ usages: ['SKD', 'SKB'], category: 'TIU', positionIds: [1, 2] }));
+  });
+
+  it('changes an SKB-only question to dual usage with a valid SKD category', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm defaultType="SKB" pending={false} onSave={save} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'both' } });
+    expect(screen.getByLabelText('Kategori soal')).toHaveValue('TWK');
+    fillQuestion();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ usages: ['SKD', 'SKB'], category: 'TWK' }));
+  });
+
+  it('keeps a common SKB topic across SKD categories and saves it without changing usages', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm pending={false} onSave={save} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Topik soal'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Kategori soal'), { target: { value: 'TIU' } });
+    expect(screen.getByLabelText('Topik soal')).toHaveValue('12');
+    fillQuestion();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Soal' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ topicId: 12, category: 'TIU', usages: ['SKD'] }));
+  });
+
+  it('requires explicitly filling a key before reusing a keyless TKP question in SKB', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm question={{ ...question, category: 'TKP', correctAnswer: null, optionWeights: [5, 4, 3, 2, 1] }} pending={false} onSave={save} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'both' } });
+    expect(screen.getByLabelText('Kunci jawaban')).toHaveValue('none');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Pilih satu kunci jawaban');
+    fireEvent.change(screen.getByLabelText('Kunci jawaban'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'TKP', usages: ['SKD', 'SKB'], correctAnswer: 2, optionWeights: [5, 4, 3, 2, 1] }));
   });
 
   it('prefills duplicate contents, labels, images and base weights without requiring shared-edit confirmation', () => {

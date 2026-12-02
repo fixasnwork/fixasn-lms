@@ -69,6 +69,10 @@ Jabatan direpresentasikan sebagai `Position`, tabel `positions`, dan field `posi
 
 ## Aktivasi dan verifikasi
 
+- Tindak lanjut audit Desember 2026: form bersama Bank Soal/Tryout mendukung beberapa label jabatan dan pilihan SKD + SKB; soal bersama tetap memiliki kategori SKD yang valid. Selector jabatan tryout tetap satu pilihan.
+- Topik umum SKB dapat dipilih dari kategori SKD dan dipertahankan saat kategori/tipe berubah selama masih kompatibel. TKP lama tanpa kunci wajib dilengkapi kuncinya ketika menambahkan penggunaan SKB.
+- Jalur POST pembuatan attempt memeriksa ulang snapshot setelah lock di dalam transaksi, sehingga pelepasan soal terakhir setelah pembacaan awal ditolak dengan HTTP 409 tanpa membuat attempt.
+
 - Migrasi disiapkan di `prisma/migrations/20261130000000_skb_shared_bank/migration.sql`.
 - Migrasi harus diterapkan sebelum kode ini dijalankan terhadap database yang lama. Migrasi belum dijalankan.
 - Prisma Client lokal sudah digenerasikan; ini tidak menerapkan perubahan ke database.
