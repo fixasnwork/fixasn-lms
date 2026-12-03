@@ -1,222 +1,71 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NextRequest } from 'next/server';
-
-// Prisma mocks
-const mockTryoutFindUnique = vi.fn();
-const mockPaymentFindFirst = vi.fn();
-const mockAttemptFindFirst = vi.fn();
-const mockAttemptCreate = vi.fn();
-
-vi.mock('@/lib/prisma', () => ({
-  default: {
-    tryout: { findUnique: mockTryoutFindUnique },
-    payment: { findFirst: mockPaymentFindFirst },
-    tryoutAttempt: {
-      findFirst: mockAttemptFindFirst,
-      create: mockAttemptCreate,
-    },
-  },
-}));
-
-// Auth mock — fake session
-const mockSession = {
-  user: {
-    email: 'rafimuhammad80@gmail.com',
-    name: 'Test User',
-    role: 'user',
-    activeSessionVersion: 1,
-  },
-  isSessionStale: false,
-};
-
-vi.mock('@/auth', () => ({
-  auth: vi.fn().mockResolvedValue(mockSession),
-}));
-
-vi.mock('@/lib/routeAuth', () => ({
-  requireActiveSession: vi.fn().mockResolvedValue({
-    ok: true,
-    session: mockSession,
-  }),
-}));
-
-function makePostReq(body: Record<string, unknown>): NextRequest {
-  return {
-    json: async () => body,
-    nextUrl: new URL('http://localhost/api/tryout-attempts/resume'),
-  } as unknown as NextRequest;
-}
-
-const MOCK_ATTEMPT = {
-  id: 'att-1',
-  userId: mockSession.user.email,
-  userName: 'Test User',
-  tryoutId: 1,
-  twkScore: 0,
-  tiuScore: 0,
-  tkpScore: 0,
-  totalScore: 0,
-};
-
-function makeTryout(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 1,
-    name: 'Tryout 1',
-    isTrial: false,
-    packageTryouts: [],
-    _count: { tryoutQuestions: 110 },
-    startDate: new Date('2026-01-01T00:00:00Z'),
-    endDate: new Date('2999-12-31T23:59:59Z') as Date | null,
-    deletedAt: null,
-    ...overrides,
-  };
-}
-
-function makeAccessPackage(overrides: Record<string, unknown> = {}) {
-  return {
-    startDate: new Date('2026-01-01T00:00:00Z'),
-    endDate: new Date('2999-12-31T23:59:59Z'),
-    ...overrides,
-  };
-}
-
-describe('POST /api/tryout-attempts/resume — package_closed bug regression', () => {
-  let POST: (req: NextRequest) => Promise<Response>;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    mockAttemptFindFirst.mockResolvedValue(null);
-    mockAttemptCreate.mockResolvedValue(MOCK_ATTEMPT);
-    vi.resetModules();
-    vi.doMock('@/lib/prisma', () => ({
-      default: {
-        tryout: { findUnique: mockTryoutFindUnique },
-        payment: { findFirst: mockPaymentFindFirst },
-        tryoutAttempt: {
-          findFirst: mockAttemptFindFirst,
-          create: mockAttemptCreate,
-        },
-      },
-    }));
-    vi.doMock('@/auth', () => ({
-      auth: vi.fn().mockResolvedValue(mockSession),
-    }));
-    vi.doMock('@/lib/routeAuth', () => ({
-      requireActiveSession: vi.fn().mockResolvedValue({
-        ok: true,
-        session: mockSession,
-      }),
-    }));
-    const mod = await import('./route');
-    POST = mod.POST;
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest, NextResponse } from 'next/server';
+import { POST } from './route';
+const db = vi.hoisted(() => ({ auth: vi.fn(), access: vi.fn(), $transaction: vi.fn(), $queryRaw: vi.fn(), tryout: { findUniqueOrThrow: vi.fn() }, tryoutAttempt: { findFirst: vi.fn(), create: vi.fn() } }));
+vi.mock('@/lib/prisma', () => ({ default: db }));
+vi.mock('@/lib/routeAuth', () => ({ requireActiveSession: db.auth }));
+vi.mock('@/lib/packageAccessServer', () => ({ hasTryoutAccess: db.access }));
+const contextDate = new Date('2026-11-30T00:00:00Z');
+function source() { return {
+  id: 1, name: 'SKB 1', type: 'SKB', positionId: 1, position: { name: 'Pranata Komputer' }, durationMin: 90, sortOrder: 0, isTrial: false,
+  startDate: new Date('2020-01-01'), endDate: new Date('2999-01-01'), createdAt: contextDate, updatedAt: contextDate,
+  tryoutQuestions: [{ optionWeights: [], question: {
+    id: 1, category: 'TWK', usages: ['SKD'], topicId: null, topic: null, question: 'Question', questionImage: null, correctAnswer: 0, explanation: 'Explanation', explanationImage: null, createdAt: contextDate, updatedAt: contextDate,
+    options: Array.from({ length: 5 }, (_, i) => ({ id: i + 1, questionId: 1, optionIndex: i, optionText: String(i), optionImage: null, tkpValue: null })),
+  } }],
+}; }
+const request = () => new NextRequest('http://localhost/api/tryout-attempts/resume', { method: 'POST', body: JSON.stringify({ tryoutId: 1 }) });
+beforeEach(() => {
+  vi.resetAllMocks(); db.auth.mockResolvedValue({ ok: true, session: { user: { email: 'user@test.id', name: 'User' } } }); db.access.mockResolvedValue(true);
+  db.$queryRaw.mockResolvedValue([{ id: 1 }]); db.$transaction.mockImplementation((callback) => callback(db));
+  db.tryout.findUniqueOrThrow.mockResolvedValue(source()); db.tryoutAttempt.findFirst.mockResolvedValue(null);
+  db.tryoutAttempt.create.mockResolvedValue({ id: 'new-attempt', timeLeftSeconds: null });
+});
+describe('create or resume snapshot attempts', () => {
+  it.each(['SKD', 'SKB'])('snapshots all new %s attempts with frozen content, weights, duration and job metadata', async (type) => {
+    db.tryout.findUniqueOrThrow.mockResolvedValue({ ...source(), type });
+    expect((await POST(request())).status).toBe(200);
+    const data = db.tryoutAttempt.create.mock.calls[0][0].data;
+    expect(data.type).toBe(type); expect(data.snapshot).toMatchObject({ snapshotVersion: 1, name: 'SKB 1', durationMin: 90, positionName: 'Pranata Komputer' });
+    expect(data.snapshot.questions[0].options[0].tkpValue).toBe(type === 'SKB' ? 5 : 1);
   });
-
-  it('user accesses via open package → success (tryout has other closed linked packages)', async () => {
-    mockTryoutFindUnique.mockResolvedValue(
-      makeTryout({ id: 2 }) // the failing tryout
-    );
-    // The user has access through a package whose window IS open
-    mockPaymentFindFirst.mockResolvedValue({
-      package: makeAccessPackage(), // open
-    });
-
-    const res = await POST(makePostReq({ tryoutId: 2 }));
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.success).toBe(true);
-    expect(data.attempt.isNew).toBe(true);
+  it('resumes the same unfinished attempt and timer without replacing its snapshot', async () => {
+    db.tryoutAttempt.findFirst.mockResolvedValue({ id: 'existing', finishedAt: null, timeLeftSeconds: 50, snapshot: { snapshotVersion: 1, questions: [] } });
+    const data = await (await POST(request())).json();
+    expect(data.attempt).toMatchObject({ id: 'existing', isNew: false, timeLeftSeconds: 50 }); expect(db.tryoutAttempt.create).not.toHaveBeenCalled();
   });
-
-  it('closed sales window does not revoke purchased access', async () => {
-    mockTryoutFindUnique.mockResolvedValue(makeTryout({ id: 4 }));
-    mockPaymentFindFirst.mockResolvedValue({
-      package: makeAccessPackage({
-        endDate: new Date('2026-01-02T00:00:00Z'),
-      }),
-    });
-
-    const res = await POST(makePostReq({ tryoutId: 4 }));
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.success).toBe(true);
+  it('creates a retry after a zero-score finished attempt', async () => {
+    db.tryoutAttempt.findFirst.mockResolvedValue({ id: 'old', finishedAt: contextDate, totalScore: 0 });
+    expect((await POST(request())).status).toBe(200); expect(db.tryoutAttempt.create).toHaveBeenCalledOnce();
   });
-
-  it('scheduled sales window does not revoke purchased access', async () => {
-    mockTryoutFindUnique.mockResolvedValue(makeTryout({ id: 4 }));
-    mockPaymentFindFirst.mockResolvedValue({
-      package: makeAccessPackage({
-        startDate: new Date('2999-01-01T00:00:00Z'),
-      }),
-    });
-
-    const res = await POST(makePostReq({ tryoutId: 4 }));
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.success).toBe(true);
+  it.each([true, false])('rejects empty new tryouts, including trials (%s)', async (isTrial) => {
+    db.tryout.findUniqueOrThrow.mockResolvedValue({ ...source(), isTrial, tryoutQuestions: [] });
+    const response = await POST(request()); expect(response.status).toBe(409); expect((await response.json()).reason).toBe('no_questions'); expect(db.tryoutAttempt.create).not.toHaveBeenCalled();
   });
-
-  it('in-progress attempt (totalScore=0) bypasses package gate → success', async () => {
-    mockTryoutFindUnique.mockResolvedValue(makeTryout({ id: 2 }));
-    // Even if the user's access package is closed, resume is allowed
-    mockPaymentFindFirst.mockResolvedValue({
-      package: makeAccessPackage({
-        endDate: new Date('2026-01-02T00:00:00Z'),
-      }),
-    });
-    mockAttemptFindFirst.mockResolvedValue({
-      id: 'att-in-progress',
-      userId: mockSession.user.email,
-      tryoutId: 2,
-      totalScore: 0,
-    });
-
-    const res = await POST(makePostReq({ tryoutId: 2 }));
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.attempt.isNew).toBe(false);
-    expect(data.attempt.id).toBe('att-in-progress');
+  it('can resume a frozen attempt after the current tryout questions are unlinked', async () => {
+    db.tryout.findUniqueOrThrow.mockResolvedValue({ ...source(), tryoutQuestions: [] });
+    db.tryoutAttempt.findFirst.mockResolvedValue({ id: 'frozen', finishedAt: null, timeLeftSeconds: 60, snapshot: { snapshotVersion: 1, questions: [{ id: 1 }] } });
+    expect((await POST(request())).status).toBe(200);
   });
-
-  it('trial tryout with closed linked packages → success (no access check, no gate)', async () => {
-    mockTryoutFindUnique.mockResolvedValue(
-      makeTryout({ id: 5, isTrial: true })
-    );
-    // No payment lookup should happen for trial tryouts
-    mockPaymentFindFirst.mockResolvedValue(null);
-
-    const res = await POST(makePostReq({ tryoutId: 5 }));
-    expect(res.status).toBe(200);
+  it.each([{ startDate: null }, { startDate: new Date('2999-01-01') }, { endDate: new Date('2020-01-02') }])('rejects new attempts outside the tryout schedule: %j', async (schedule) => {
+    db.tryout.findUniqueOrThrow.mockResolvedValue({ ...source(), ...schedule });
+    const response = await POST(request()); expect(response.status).toBe(403); expect((await response.json()).reason).toBe('out_of_window');
   });
-
-  it('starts a non-trial tryout through an available free package without payment', async () => {
-    mockTryoutFindUnique.mockResolvedValue(makeTryout({ packageTryouts: [{ packageId: 7 }] }));
-    mockPaymentFindFirst.mockResolvedValue(null);
-    const res = await POST(makePostReq({ tryoutId: 1 }));
-    expect(res.status).toBe(200);
-    expect((await res.json()).attempt.isNew).toBe(true);
-    expect(mockPaymentFindFirst).not.toHaveBeenCalled();
+  it('allows an open-ended tryout, regardless of package sales dates when access is valid', async () => {
+    db.tryout.findUniqueOrThrow.mockResolvedValue({ ...source(), endDate: null, packageTryouts: [{ package: { endDate: new Date('2020-01-01') } }] });
+    expect((await POST(request())).status).toBe(200);
   });
-
-  it.each([true, false])('rejects an empty tryout before creating or resuming an attempt (trial=%s)', async (isTrial) => {
-    mockTryoutFindUnique.mockResolvedValue(makeTryout({ isTrial, _count: { tryoutQuestions: 0 } }));
-    mockPaymentFindFirst.mockResolvedValue({ id: 'verified-payment' });
-    mockAttemptFindFirst.mockResolvedValue({ id: 'old-empty-attempt', finishedAt: null });
-    const res = await POST(makePostReq({ tryoutId: 1 }));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({
-      error: 'Soal tryout belum tersedia.', reason: 'no_questions', retryable: false,
-    });
-    expect(mockAttemptFindFirst).not.toHaveBeenCalled();
-    expect(mockAttemptCreate).not.toHaveBeenCalled();
+  it('allows schedule-independent resume but still requires active package access', async () => {
+    db.tryout.findUniqueOrThrow.mockResolvedValue({ ...source(), endDate: new Date('2020-01-01') });
+    db.tryoutAttempt.findFirst.mockResolvedValue({ id: 'existing', finishedAt: null, timeLeftSeconds: 50 });
+    expect((await POST(request())).status).toBe(200);
+    db.access.mockResolvedValue(false); expect((await POST(request())).status).toBe(403);
   });
-
-  it('still rejects new attempts outside the tryout schedule when the free package grants access', async () => {
-    mockTryoutFindUnique.mockResolvedValue(makeTryout({
-      packageTryouts: [{ packageId: 7 }], endDate: new Date('2020-01-01'),
-    }));
-    const res = await POST(makePostReq({ tryoutId: 1 }));
-    expect(res.status).toBe(403);
-    expect((await res.json()).reason).toBe('out_of_window');
-    expect(mockAttemptCreate).not.toHaveBeenCalled();
+  it('rejects deleted tryouts, malformed ids and stale sessions', async () => {
+    db.$queryRaw.mockResolvedValue([]); expect((await POST(request())).status).toBe(404);
+    const invalid = new NextRequest('http://localhost/api/tryout-attempts/resume', { method: 'POST', body: JSON.stringify({ tryoutId: 'invalid' }) });
+    expect((await POST(invalid)).status).toBe(400);
+    db.auth.mockResolvedValue({ ok: false, response: NextResponse.json({ error: 'stale' }, { status: 401 }) });
+    expect((await POST(request())).status).toBe(401);
   });
 });

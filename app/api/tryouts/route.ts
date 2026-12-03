@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getScore } from '@/lib/scoring';
+import { validateTryoutIdentity } from '@/lib/tryoutAdmin';
 import { requireAdmin } from '@/lib/adminAuth';
+import { parsePassingGrade, resolvePassingGrade } from '@/lib/passingGrade';
 import { DEFAULT_PACKAGE_BANKS } from '@/data/questions';
 import type { Question, QuestionOption, Tryout } from '@/lib/types';
 
@@ -27,6 +30,9 @@ function mapQuestion(q: {
   id: number;
   category: string;
   topicId?: number | null;
+  usages?: string[];
+  positions?: { positionId: number }[];
+  topic?: { name: string } | null;
   question: string;
   questionImage: string | null;
   correctAnswer: number | null;
@@ -47,6 +53,7 @@ function mapQuestion(q: {
     id: q.id,
     category: q.category as Question['category'],
     topicId: q.topicId ?? null,
+    usages: q.usages as Question['usages'], positionIds: q.positions?.map((link) => link.positionId), topicName: q.topic?.name ?? null,
     question: q.question,
     correctAnswer: q.correctAnswer,
     questionImage: q.questionImage,
@@ -65,6 +72,10 @@ function mapTryoutLight(t: {
   isTrial: boolean;
   sortOrder: number;
   durationMin: number;
+  type?: string;
+  passingGrade?: unknown;
+  positionId?: number | null;
+  position?: { name: string } | null;
   startDate: Date | null;
   endDate: Date | null;
   createdAt: Date;
@@ -75,6 +86,8 @@ function mapTryoutLight(t: {
   return {
     id: t.id,
     name: t.name,
+    passingGrade: resolvePassingGrade(t.type, t.passingGrade),
+    type: t.type === 'SKB' ? 'SKB' : 'SKD', positionId: t.positionId, positionName: t.position?.name ?? null,
     isTrial: t.isTrial,
     sortOrder: t.sortOrder,
     durationMin: t.durationMin,
@@ -94,11 +107,16 @@ function mapTryoutFull(t: {
   isTrial: boolean;
   sortOrder: number;
   durationMin: number;
+  type?: string;
+  passingGrade?: unknown;
+  positionId?: number | null;
+  position?: { name: string } | null;
   startDate: Date | null;
   endDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
   tryoutQuestions: {
+    optionWeights?: number[];
     sortOrder: number;
     question: {
       id: number;
@@ -124,11 +142,17 @@ function mapTryoutFull(t: {
 }): Tryout {
   const questions = t.tryoutQuestions
     .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((tq) => mapQuestion(tq.question));
+    .map((tq) => {
+      const question = mapQuestion(tq.question);
+      const optionWeights = tq.optionWeights?.length === 5 ? tq.optionWeights : question.options.map((_, i) => t.type === 'SKB' && question.category !== 'SKB' ? (i === question.correctAnswer ? 5 : 0) : getScore(question, i));
+      return { ...question, optionWeights, options: question.options.map((option, i) => ({ ...option, tkpValue: optionWeights[i] })) };
+    });
 
   return {
     id: t.id,
     name: t.name,
+    passingGrade: resolvePassingGrade(t.type, t.passingGrade),
+    type: t.type === 'SKB' ? 'SKB' : 'SKD', positionId: t.positionId, positionName: t.position?.name ?? null,
     isTrial: t.isTrial,
     sortOrder: t.sortOrder,
     durationMin: t.durationMin,
@@ -173,6 +197,7 @@ async function seedFromDefaults(): Promise<boolean> {
         } else {
           const created = await prisma.tryout.create({
             data: {
+              passingGrade: resolvePassingGrade('SKD', null),
               name: t.name,
               isTrial: t.isTrial,
               sortOrder: t.sortOrder,
@@ -251,6 +276,9 @@ function buildLightResponse(tryouts: {
   isTrial: boolean;
   sortOrder: number;
   durationMin: number;
+  type?: string;
+  positionId?: number | null;
+  position?: { name: string } | null;
   startDate: Date | null;
   endDate: Date | null;
   createdAt: Date;
@@ -283,11 +311,15 @@ function buildFullResponse(tryouts: {
   isTrial: boolean;
   sortOrder: number;
   durationMin: number;
+  type?: string;
+  positionId?: number | null;
+  position?: { name: string } | null;
   startDate: Date | null;
   endDate: Date | null;
   createdAt: Date;
   updatedAt: Date;
   tryoutQuestions: {
+    optionWeights?: number[];
     sortOrder: number;
     question: {
       id: number;
@@ -355,16 +387,19 @@ export async function GET(request: NextRequest) {
     }
 
     const lightInclude = {
+      position: true,
       _count: { select: { tryoutQuestions: true } },
       packageTryouts: { select: { packageId: true } },
     };
 
     const fullInclude = {
+      position: true,
       tryoutQuestions: {
         orderBy: { sortOrder: 'asc' as const },
         include: {
           question: {
             include: {
+              positions: true, topic: true,
               options: { orderBy: { optionIndex: 'asc' as const } },
             },
           },
@@ -455,8 +490,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'endDate must be a valid date' }, { status: 400 });
     }
 
+    const type = body.type ?? 'SKD';
+    const positionId = type === 'SKB' ? body.positionId : null;
+    const identityError = await validateTryoutIdentity(type, positionId);
+    if (identityError) return NextResponse.json({ error: identityError }, { status: 400 });
+    const passingGrade = body.passingGrade === undefined ? resolvePassingGrade(type, null) : parsePassingGrade(body.passingGrade, type);
+    if (!passingGrade) return NextResponse.json({ error: 'Passing grade atau target skor tidak valid.' }, { status: 400 });
     const tryout = await prisma.tryout.create({
-      data: { name, isTrial, sortOrder, durationMin, startDate, endDate },
+      data: { name, type, positionId, isTrial, sortOrder, durationMin, startDate, endDate, passingGrade },
     });
 
     return NextResponse.json(
@@ -465,6 +506,8 @@ export async function POST(request: NextRequest) {
         tryout: {
           id: tryout.id,
           name: tryout.name,
+          passingGrade: resolvePassingGrade(tryout.type, tryout.passingGrade),
+          type: tryout.type, positionId: tryout.positionId,
           isTrial: tryout.isTrial,
           sortOrder: tryout.sortOrder,
           durationMin: tryout.durationMin,

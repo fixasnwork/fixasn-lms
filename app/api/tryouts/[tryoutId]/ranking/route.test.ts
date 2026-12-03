@@ -39,7 +39,8 @@ vi.mock("@/lib/ranking", async () => {
 
 vi.mock("@/lib/prisma", () => ({
 	default: {
-		tryoutAttempt: { count: mockCount },
+		tryout: { findUnique: vi.fn().mockResolvedValue({ type: "SKD" }) },
+        tryoutAttempt: { count: mockCount },
 	},
 }));
 

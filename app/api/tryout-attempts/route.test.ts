@@ -2,16 +2,27 @@ vi.mock('@/lib/routeAuth', () => ({ requireActiveSession: vi.fn().mockResolvedVa
 vi.mock('@/lib/packageAccessServer', () => ({ hasTryoutAccess: vi.fn().mockResolvedValue(true) }));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
+const { snapshotMock } = vi.hoisted(() => ({ snapshotMock: vi.fn() }));
+vi.mock('@/lib/tryoutSnapshot', () => ({
+  snapshotInclude: {}, snapshotJson: (value: unknown) => value,
+  makeTryoutSnapshot: snapshotMock,
+  lockSnapshotQuestions: vi.fn(), snapshotScoreError: () => null,
+}));
+function createDb() {
+  const db = {
+    tryout: { findUnique: mockFindUnique, findUniqueOrThrow: mockFindUnique },
+    tryoutAttempt: { create: mockCreate }, $queryRaw: vi.fn(),
+    $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(db)),
+  };
+  return db;
+}
 
 // Prisma mock — controlled per test
 const mockFindUnique = vi.fn();
 const mockCreate = vi.fn();
 
 vi.mock('@/lib/prisma', () => ({
-  default: {
-    tryout: { findUnique: mockFindUnique },
-    tryoutAttempt: { create: mockCreate },
-  },
+  default: createDb(),
 }));
 
 // Helper to build a POST NextRequest
@@ -77,13 +88,11 @@ describe('POST /api/tryout-attempts — availability gate', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    snapshotMock.mockReturnValue({ snapshotVersion: 1, questions: [{ options: Array(5).fill({}) }] });
     mockCreate.mockResolvedValue(MOCK_ATTEMPT);
     vi.resetModules();
     vi.doMock('@/lib/prisma', () => ({
-      default: {
-        tryout: { findUnique: mockFindUnique },
-        tryoutAttempt: { create: mockCreate },
-      },
+      default: createDb(),
     }));
     const mod = await import('./route');
     POST = mod.POST;
@@ -108,6 +117,17 @@ describe('POST /api/tryout-attempts — availability gate', () => {
     expect(await res.json()).toEqual({
       error: 'Soal tryout belum tersedia.', reason: 'no_questions', retryable: false,
     });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a tryout emptied between the initial read and the locked snapshot read', async () => {
+    const emptied = makeTryout(undefined, { _count: { tryoutQuestions: 0 }, tryoutQuestions: [] });
+    mockFindUnique.mockResolvedValueOnce(makeTryout()).mockResolvedValueOnce(emptied);
+    snapshotMock.mockReturnValueOnce({ snapshotVersion: 1, questions: [] });
+    const res = await POST(makePostReq(BASE_BODY));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'Soal tryout belum tersedia.', reason: 'no_questions', retryable: false });
+    expect(snapshotMock).toHaveBeenCalledWith(emptied);
     expect(mockCreate).not.toHaveBeenCalled();
   });
 

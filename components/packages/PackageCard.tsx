@@ -9,9 +9,11 @@ import { Card, CardContent } from "@/components/shadcn/card";
 import { Highlight } from "@/components/landing/Highlight";
 import { accessDurationLabel } from "@/lib/packageAccess";
 import type { Package } from "@/lib/types";
+import PackageGroups from './PackageGroups';
 import styles from "./PackageCard.module.css";
 
 interface PackageCardProps {
+  showGroups?: boolean;
   pkg: Package;
   actionLabel?: string;
   actionHref?: string;
@@ -20,7 +22,7 @@ interface PackageCardProps {
   actionTone?: "default" | "success";
 }
 
-export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "Beli Paket", actionHref, onAction, actionDisabled = false, actionTone = "default" }: PackageCardProps) {
+export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "Beli Paket", actionHref, onAction, actionDisabled = false, actionTone = "default", showGroups = false }: PackageCardProps) {
   const titleId = useId();
   const tryouts = (pkg.tryoutCount ?? 0) > 0 || !pkg.includesVideoPembelajaran;
   const Icon = tryouts ? ClipboardList : PlayCircle;
@@ -31,7 +33,7 @@ export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "
       <CardContent className="h-full gap-5 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Icon aria-hidden="true" className="size-5 text-primary" />
-          <span className="text-sm font-medium text-primary">{tryouts && pkg.includesVideoPembelajaran ? "Tryout + Video" : tryouts ? "Tryout SKD" : "Video Pembelajaran"}</span>
+          <span className="text-sm font-medium text-primary">{tryouts && pkg.includesVideoPembelajaran ? "Tryout + Video" : tryouts ? "Tryout" : "Video Pembelajaran"}</span>
         </div>
         <div>
           <h3 id={titleId} className="text-lg font-semibold tracking-tight text-brand-dark">
@@ -41,10 +43,11 @@ export function PackageCard({ pkg, actionLabel = pkg.isTrial ? "Coba Gratis" : "
         </div>
         <ul className="flex flex-col gap-3 text-sm leading-6 text-muted-foreground">
           {!pkg.isTrial && <li className="flex items-start gap-2"><Clock3 aria-hidden="true" className="mt-1 size-4 shrink-0 text-yellow-600" /><span>Akses {accessDurationLabel(pkg.accessDurationMonths)}</span></li>}
-          {tryouts && <li className="flex items-start gap-2"><ClipboardList aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" /><span>110 soal · 100 menit/sesi</span></li>}
-          {(pkg.tryoutCount ?? 0) > 0 && <li className="flex items-start gap-2"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand-secondary" /><span>{pkg.tryoutCount} tryout SKD</span></li>}
+          {tryouts && <li className="flex items-start gap-2"><ClipboardList aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" /><span>Jumlah soal dan durasi sesuai tryout</span></li>}
+          {(pkg.tryoutCount ?? 0) > 0 && <li className="flex items-start gap-2"><Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand-secondary" /><span>{pkg.tryoutCount} tryout</span></li>}
           {pkg.includesVideoPembelajaran && <li className="flex items-start gap-2"><BookOpen aria-hidden="true" className="mt-1 size-4 shrink-0 text-yellow-600" /><span>Akses video pembelajaran</span></li>}
         </ul>
+        {showGroups && <PackageGroups packageId={pkg.id} showWhatsApp={false} />}
         <div data-slot="package-card-footer" className="mt-auto flex flex-col gap-4 border-t border-border/70 pt-5">
           {pkg.isTrial ? (
             <span className="inline-flex w-fit items-center gap-2 rounded-full bg-green-100 px-4 py-2 text-xl font-bold tracking-tight text-green-800">

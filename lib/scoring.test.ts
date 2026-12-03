@@ -213,12 +213,12 @@ describe("calculateScoring", () => {
 			})),
 		}));
 		expect(calculateScoring([...weighted, tkpQuestion], { 0: 1, 1: 2, 2: 2 }))
-			.toEqual({ TWK: 5, TIU: 5, TKP: 5, total: 15 });
+			.toEqual({ TWK: 5, TIU: 5, TKP: 5, SKB: 0, total: 15 });
 	});
 
 	it("returns all zeros for empty questions", () => {
 		const result = calculateScoring([], {});
-		expect(result).toEqual({ TWK: 0, TIU: 0, TKP: 0, total: 0 });
+		expect(result).toEqual({ TWK: 0, TIU: 0, TKP: 0, SKB: 0, total: 0 });
 	});
 
 	it("returns all zeros when no answers provided", () => {
@@ -226,7 +226,7 @@ describe("calculateScoring", () => {
 			[twkQuestion, tiuQuestion, tkpQuestion],
 			{},
 		);
-		expect(result).toEqual({ TWK: 0, TIU: 0, TKP: 0, total: 0 });
+		expect(result).toEqual({ TWK: 0, TIU: 0, TKP: 0, SKB: 0, total: 0 });
 	});
 
 	it("correctly scores TWK questions", () => {
@@ -251,7 +251,7 @@ describe("calculateScoring", () => {
 		const questions = [twkQuestion, tiuQuestion, tkpQuestion];
 		const answers = { 0: 1, 1: 2, 2: 2 }; // all correct: TWK=1, TIU=1, TKP=5
 		const result = calculateScoring(questions, answers);
-		expect(result).toEqual({ TWK: 1, TIU: 1, TKP: 5, total: 7 });
+		expect(result).toEqual({ TWK: 1, TIU: 1, TKP: 5, SKB: 0, total: 7 });
 	});
 
 	it("total equals sum of category scores", () => {

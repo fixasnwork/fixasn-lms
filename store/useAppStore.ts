@@ -126,7 +126,7 @@ const defaultLogoConfig: LogoConfig = {
   testimonial3Role: "BPS Jawa Timur",
   testimonial3Text:
     "Fitur ranking bikin saya terpacu. Tahu posisi nasional sendiri sangat memotivasi untuk terus berlatih!",
-  themePrimary: "#1B3A6B",
+  themePrimary: "#90CAF9",
   themeSecondary: "#2563EB",
   themeDark: "#0C1E45",
 };

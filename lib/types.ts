@@ -7,7 +7,10 @@
 // ─────────────────────────────────────────────
 
 // ── Categories ────────────────────────────────
-export type QuestionCategory = "TWK" | "TIU" | "TKP";
+/** SKB is the internal ungrouped category; it is hidden in the participant player. */
+export type QuestionCategory = "TWK" | "TIU" | "TKP" | "SKB";
+export type TryoutType = "SKD" | "SKB";
+export interface Position { id: number; name: string; isActive: boolean }
 export type VideoCategory = "TWK" | "TIU" | "TKP";
 
 export interface QuestionTopic {
@@ -20,6 +23,11 @@ export interface QuestionTopic {
 export interface Question {
   id: number;
   category: QuestionCategory;
+  sourceCategory?: QuestionCategory;
+  usages?: TryoutType[];
+  positionIds?: number[];
+  /** Effective scores on the tryout link; independent of the shared question. */
+  optionWeights?: number[];
   /** Null for legacy/unassigned questions. */
   topicId?: number | null;
   /** Topic display name resolved by the authenticated attempt endpoint. */
@@ -72,9 +80,21 @@ export interface QuestionInput {
 }
 
 // ── Tryouts & M2M ─────────────────────────────
+export type PassingGrade =
+  | { type: "SKD"; preset: "cpns-2026" | "custom"; twk: number; tiu: number; tkp: number }
+  | { type: "SKB"; target: number | null };
+
 export interface Tryout {
   id: number;
   name: string;
+  type?: TryoutType;
+  passingGrade?: PassingGrade;
+  /** Legacy attempts without a frozen question version cannot be assessed safely. */
+  passingGradeUnavailable?: boolean;
+  /** Legacy report uses currently linked questions because no snapshot was recorded. */
+  passingGradeUsesCurrentQuestions?: boolean;
+  positionId?: number | null;
+  positionName?: string | null;
   isTrial: boolean;
   sortOrder: number;
   durationMin: number;
@@ -102,6 +122,9 @@ export interface PackageTryout {
 
 // ── Packages ──────────────────────────────────
 export interface Package {
+  telegramGroupUrl?: string | null;
+  whatsappGroupUrl?: string | null;
+  benefits?: string[];
   accessDurationMonths?: number;
   id: number;
   name: string;

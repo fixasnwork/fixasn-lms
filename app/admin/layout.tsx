@@ -41,6 +41,7 @@ export default async function AdminLayout({
           id: p.id,
           name: p.name,
           description: p.description,
+          benefits: p.benefits,
           price: p.price,
           isTrial: p.isTrial,
           // Coerce at the boundary — mirrors app/api/packages/route.ts mapper.
@@ -66,7 +67,7 @@ export default async function AdminLayout({
 
   // Read brand colors from prefetched data for server-side CSS var injection
   const logoConfigData = queryClient.getQueryData(['logo-config']) as Record<string, string | null> | undefined;
-  const brandPrimary = logoConfigData?.themePrimary || '#1B3A6B';
+  const brandPrimary = logoConfigData?.themePrimary || '#90CAF9';
   const brandSecondary = logoConfigData?.themeSecondary || '#2563EB';
   const brandDark = logoConfigData?.themeDark || '#0C1E45';
 
@@ -79,7 +80,7 @@ export default async function AdminLayout({
           --brand-dark: ${brandDark};
         }
       `}</style>
-      <div className="min-h-screen bg-[#F0F4FF]">
+      <div className="min-h-screen bg-[#F0F4FF] has-data-[ui=admin-packages]:bg-background has-data-[ui=admin-tryouts]:bg-background">
         <Suspense fallback={<div className="hidden md:flex w-60 fixed h-screen top-0 bg-gradient-to-b from-brand-dark to-brand" />}>
           <AdminSidebar />
         </Suspense>

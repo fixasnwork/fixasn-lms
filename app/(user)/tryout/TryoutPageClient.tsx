@@ -88,7 +88,7 @@ export default function TryoutPageClient({ rankingPreview }: { rankingPreview: R
     const attempt = latestAttempts.get(entry.tryout.id);
     if (!attempt || attempt.finishedAt) return [];
     const { tryout } = entry;
-    const questionCount = tryout._questionCount ?? tryout.questions.length;
+    const questionCount = attempt.snapshotQuestionCount ?? tryout._questionCount ?? tryout.questions.length;
     const answeredCount = attempt.answers?.filter(({ selectedOption, questionIndex }) =>
       selectedOption >= 0 && questionIndex >= 0 && questionIndex < questionCount
     ).length ?? 0;
@@ -101,7 +101,9 @@ export default function TryoutPageClient({ rankingPreview }: { rankingPreview: R
   const rank = rankingQuery.data?.rank;
 
   function renderTryout(tryout: Tryout, packageName?: string, answeredCount?: number) {
-    const questionCount = tryout._questionCount ?? tryout.questions.length;
+    const savedAttempt = answeredCount !== undefined ? latestAttempts.get(tryout.id) : undefined;
+    const questionCount = savedAttempt?.snapshotQuestionCount ?? tryout._questionCount ?? tryout.questions.length;
+    const durationMin = savedAttempt?.snapshotDurationMin ?? tryout.durationMin;
     const bestAttempt = bestAttempts.get(tryout.id);
     const score = bestAttempt?.totalScore;
     const action = answeredCount !== undefined ? "Lanjutkan" : score !== undefined ? "Ulangi" : "Mulai";
@@ -123,7 +125,7 @@ export default function TryoutPageClient({ rankingPreview }: { rankingPreview: R
           <div className="min-w-0">
             <h3 className="wrap-break-word font-semibold text-slate-900">{tryout.name}</h3>
             <p className="mt-1 text-xs text-slate-600">
-              {[tryout.isTrial ? "Gratis" : packageName, `${questionCount} soal`, `${tryout.durationMin} menit`].filter(Boolean).join(" · ")}
+              {[tryout.type ?? "SKD", tryout.positionName, tryout.isTrial ? "Gratis" : packageName, `${questionCount} soal`, `${durationMin} menit`].filter(Boolean).join(" · ")}
             </p>
             {answeredCount !== undefined && (
               <>
@@ -136,11 +138,11 @@ export default function TryoutPageClient({ rankingPreview }: { rankingPreview: R
             {answeredCount === undefined && bestAttempt && (
               <div className="mt-2">
                 <p className="text-xs font-semibold text-brand">Skor terbaik {bestAttempt.totalScore}</p>
-                <dl aria-label={`Nilai kategori skor terbaik ${tryout.name}`} className="mt-2 flex flex-wrap gap-2 text-xs">
+                {tryout.type !== "SKB" && <dl aria-label={`Nilai kategori skor terbaik ${tryout.name}`} className="mt-2 flex flex-wrap gap-2 text-xs">
                   <div className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-blue-800"><dt>TWK</dt><dd className="font-bold tabular-nums">{bestAttempt.twkScore}</dd></div>
                   <div className="flex items-center gap-1.5 rounded-lg bg-violet-50 px-2.5 py-1.5 text-violet-800"><dt>TIU</dt><dd className="font-bold tabular-nums">{bestAttempt.tiuScore}</dd></div>
                   <div className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800"><dt>TKP</dt><dd className="font-bold tabular-nums">{bestAttempt.tkpScore}</dd></div>
-                </dl>
+                </dl>}
               </div>
             )}
             {isCurrent && createOrResume.isError && (
@@ -169,7 +171,7 @@ export default function TryoutPageClient({ rankingPreview }: { rankingPreview: R
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-6 pt-3 sm:pt-4">
-      <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Tryout SKD</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Tryout SKD &amp; SKB</h1>
 
       {isLoading ? (
         <PageLoading label="Memuat data tryout..." />
@@ -240,9 +242,10 @@ export default function TryoutPageClient({ rankingPreview }: { rankingPreview: R
                   {visibleResults.map(({ attempt, tryout, packageName, finishedAt }) => (
                       <li key={attempt.id}>
                         <FinishedAttemptCard
+                          type={attempt.type ?? tryout.type}
                           attemptId={attempt.id}
                           tryoutName={tryout.name}
-                          packageName={packageName ?? "Trial SKD"}
+                          packageName={packageName ?? `Trial ${tryout.type ?? "SKD"}`}
                           finishedAt={finishedAt}
                           totalScore={attempt.totalScore}
                           twkScore={attempt.twkScore}

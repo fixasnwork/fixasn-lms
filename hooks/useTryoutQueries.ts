@@ -1,6 +1,19 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { resolveBrandName } from '@/lib/brand';
-import type { AttemptAnswer, Payment, Tryout, Package, BankAccount, LogoConfig, Question } from '@/lib/types';
+import type { AttemptAnswer, Payment, Tryout, Package, BankAccount, LogoConfig, Question, PassingGrade } from '@/lib/types';
+import type { PackageContentSummary } from '@/lib/packageContent';
+
+export function useAdminPackageContents() {
+  return useQuery<Record<string, PackageContentSummary>>({
+    queryKey: ['admin-package-contents'],
+    queryFn: async () => {
+      const response = await fetch('/api/admin/packages/content');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Gagal memuat jenis konten paket.');
+      return data.contents;
+    },
+  });
+}
 
 /* ── Tryouts ───────────────────────────────────────────────────── */
 export function useTryouts() {
@@ -402,6 +415,9 @@ export function useLogoConfig() {
 
 /* ── Attempt History (for list page) ───────────────────────────── */
 export interface AttemptHistoryEntry {
+  type?: "SKD" | "SKB";
+  snapshotQuestionCount?: number | null;
+  snapshotDurationMin?: number | null;
   id: string;
   tryoutId: number;
   twkScore: number;
@@ -436,7 +452,7 @@ export function useCreatePackage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { name: string; description?: string; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { name: string; description?: string; benefits?: string[]; telegramGroupUrl?: string | null; whatsappGroupUrl?: string | null; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string | null; endDate?: string | null }) => {
       const res = await fetch('/api/packages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -448,6 +464,8 @@ export function useCreatePackage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packages'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
+      queryClient.invalidateQueries({ queryKey: ['package-groups'] });
       queryClient.invalidateQueries({ queryKey: ['admin-payments'] });
     },
   });
@@ -457,7 +475,7 @@ export function useUpdatePackage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { id: number; name?: string; description?: string; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { id: number; name?: string; description?: string; benefits?: string[]; telegramGroupUrl?: string | null; whatsappGroupUrl?: string | null; price?: number; isTrial?: boolean; includesVideoPembelajaran?: boolean; accessDurationMonths?: number; startDate?: string | null; endDate?: string | null }) => {
       const { id, ...body } = data;
       const res = await fetch(`/api/packages/${id}`, {
         method: 'PUT',
@@ -470,6 +488,7 @@ export function useUpdatePackage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['packages'] });
+      queryClient.invalidateQueries({ queryKey: ['package-groups'] });
     },
   });
 }
@@ -489,6 +508,8 @@ export function useDeletePackage() {
         current.filter((pkg) => pkg.id !== packageId)
       );
       queryClient.invalidateQueries({ queryKey: ['packages'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
+      queryClient.invalidateQueries({ queryKey: ['package-groups'] });
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
     },
   });
@@ -499,7 +520,7 @@ export function useCreateTryout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { name: string; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { name: string; type?: 'SKD' | 'SKB'; passingGrade?: PassingGrade; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string | null; endDate?: string | null }) => {
       const res = await fetch('/api/tryouts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -512,6 +533,7 @@ export function useCreateTryout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
       queryClient.invalidateQueries({ queryKey: ['all-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['package-tryouts'] });
     },
   });
 }
@@ -520,7 +542,7 @@ export function useUpdateTryout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: { id: number; name?: string; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string; endDate?: string }) => {
+    mutationFn: async (data: { id: number; name?: string; type?: 'SKD' | 'SKB'; passingGrade?: PassingGrade; positionId?: number | null; isTrial?: boolean; sortOrder?: number; durationMin?: number; startDate?: string | null; endDate?: string | null }) => {
       const { id, ...body } = data;
       const res = await fetch(`/api/tryouts/${id}`, {
         method: 'PUT',
@@ -534,6 +556,8 @@ export function useUpdateTryout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
       queryClient.invalidateQueries({ queryKey: ['all-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['package-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
     },
   });
 }
@@ -551,6 +575,8 @@ export function useDeleteTryout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
       queryClient.invalidateQueries({ queryKey: ['all-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['package-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
     },
   });
 }
@@ -589,6 +615,7 @@ export function useSetPackageTryouts() {
       queryClient.invalidateQueries({ queryKey: ['package-tryouts', variables.packageId] });
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
       queryClient.invalidateQueries({ queryKey: ['packages'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
     },
   });
 }

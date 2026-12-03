@@ -49,6 +49,29 @@ function makeQuestions(n: number): Question[] {
 	}));
 }
 
+describe("report topic review", () => {
+	it("keeps original question indices and skips unrelated questions", () => {
+		const questions = makeQuestions(4).map((question, i) => ({ ...question, topicId: i % 2 ? 2 : 1, topicName: i % 2 ? "Analogi" : "Numerik" }));
+		render(withQueryClient(<TryoutReviewMode questions={questions} answers={{ 1: 1, 3: 0 }} name="Filtered review" scores={{ twk: 5, tiu: 0, tkp: 0 }} topicFilter="TWK:id-2" reportHref="/tryout/attempt-1/raport" raguRaguFlags={{ 0: true, 3: true }} onBack={vi.fn()} onRetry={vi.fn()} />));
+		expect(screen.getByText("Q2")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /^Soal 1,/ })).toBeNull();
+		expect(screen.getByRole("button", { name: /Sebelumnya/ })).toBeDisabled();
+		fireEvent.click(screen.getByRole("button", { name: /Selanjutnya/ }));
+		expect(screen.getByText("Q4")).toBeInTheDocument();
+		expect(screen.getByText("Pilihan kamu").closest("div")?.parentElement).toHaveTextContent("A");
+		expect(screen.getByRole("button", { name: /Selanjutnya/ })).toBeDisabled();
+		expect(screen.getByTestId("ragu-ragu-summary")).toHaveTextContent("1 dari 2 soal");
+		expect(screen.getByRole("link", { name: "Semua soal" })).toHaveAttribute("href", "/tryout/attempt-1");
+	});
+
+	it("shows an empty state for unknown topic filters instead of unrelated questions", () => {
+		render(withQueryClient(<TryoutReviewMode questions={makeQuestions(2)} answers={{}} name="Filtered review" scores={{ twk: 0, tiu: 0, tkp: 0 }} topicFilter="TWK:id-999" reportHref="/tryout/attempt-1/raport" onBack={vi.fn()} onRetry={vi.fn()} />));
+		expect(screen.getByRole("status")).toHaveTextContent("Tidak ada soal yang sesuai");
+		expect(screen.queryByText("Q1")).toBeNull();
+		expect(screen.getByRole("link", { name: "Lihat Raport" })).toHaveAttribute("href", "/tryout/attempt-1/raport");
+	});
+});
+
 describe("TryoutReviewMode — review player", () => {
 	function renderReview(questions: Question[], answers: Record<number, number>) {
 		return render(withQueryClient(
@@ -268,6 +291,15 @@ beforeEach(() => {
 });
 
 describe("Review navigation", () => {
+  it("shows the stored SKB total and a single navigator without SKD category score cards", () => {
+    render(withQueryClient(
+      <TryoutReviewMode questions={[{ ...baseQuestion, category: "SKB" }]} answers={{ 0: 0 }} name="SKB" scores={{ twk: 0, tiu: 0, tkp: 0, total: 5 }} onBack={vi.fn()} onRetry={vi.fn()} />,
+    ));
+    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.queryByText("TWK")).toBeNull();
+    expect(screen.queryByText("TIU")).toBeNull();
+    expect(screen.queryByText("TKP")).toBeNull();
+  });
   it("opens questions directly without review or ranking tabs", () => {
     render(withQueryClient(
       <TryoutReviewMode questions={makeQuestions(3)} answers={{ 0: 0 }} name="Test" scores={{ twk: 1, tiu: 0, tkp: 0 }} onBack={vi.fn()} onRetry={vi.fn()} />,

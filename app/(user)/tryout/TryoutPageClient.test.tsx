@@ -143,3 +143,12 @@ describe("Tryout retry score breakdown", () => {
     expect(screen.queryByText("Skor terbaik 550")).toBeNull();
   });
 });
+
+
+it('uses frozen question count and duration when rendering a resumed attempt', () => {
+  state.attempts = [{ ...attempt('frozen', [0, 0, 0], '2026-11-30T00:00:00Z'), finishedAt: null,
+    timeLeftSeconds: 40, snapshotQuestionCount: 5, snapshotDurationMin: 60 }];
+  renderPage();
+  expect(screen.getByText('0 dari 5 soal terjawab')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Lanjutkan Trial SKD' })).not.toBeDisabled();
+});

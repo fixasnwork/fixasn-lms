@@ -1,9 +1,11 @@
 "use client";
 
 import { Button, Card } from "@/components/ui";
-import { BookOpen } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, ChartNoAxesCombined } from "lucide-react";
 
 interface FinishedAttemptCardProps {
+  type?: "SKD" | "SKB";
   attemptId: string;
   tryoutName: string;
   packageName: string;
@@ -16,6 +18,7 @@ interface FinishedAttemptCardProps {
 }
 
 export default function FinishedAttemptCard({
+  type = "SKD",
   attemptId,
   tryoutName,
   packageName,
@@ -45,23 +48,26 @@ export default function FinishedAttemptCard({
             {packageName} · {formattedDate}
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm font-semibold mt-2">
-            <span className="text-blue-600">TWK: {twkScore}</span>
+            {type !== "SKB" && <><span className="text-blue-600">TWK: {twkScore}</span>
             <span className="text-purple-600">TIU: {tiuScore}</span>
-            <span className="text-yellow-600">TKP: {tkpScore}</span>
+            <span className="text-yellow-600">TKP: {tkpScore}</span></>}
             <span className="text-brand">
               Total: <span className="font-black">{totalScore}</span>
             </span>
           </div>
         </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+        <Link href={`/tryout/${attemptId}/raport`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand/5 px-4 py-2 text-sm font-semibold text-brand hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex-none"><ChartNoAxesCombined aria-hidden="true" className="size-4" />Lihat Raport</Link>
         <Button
           variant="primary"
           data-testid="finished-attempt-view-pembahasan"
           onClick={() => onView(attemptId)}
-          className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 bg-teal-700 bg-none! hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:w-auto"
+          className="inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-2 bg-teal-700 bg-none! hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:flex-none"
         >
           Pembahasan
           <BookOpen aria-hidden="true" className="size-4 shrink-0" />
         </Button>
+        </div>
       </div>
     </Card>
   );

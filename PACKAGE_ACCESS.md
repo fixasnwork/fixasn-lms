@@ -1,5 +1,19 @@
 # Package access duration
 
+## Participant groups (December 2026)
+
+On mobile (below 768px), Gabung Grup is a compact icon-only circular button opening a scrollable bottom sheet. Desktop retains the labeled button and dropdown. Both use primary surfaces, social platform logos inside the group list, a three-second appearance delay and a short entrance animation; the floating control is hidden on the quiz-player route. Changing viewport presentation closes any open panel.
+
+The user shell includes a fixed bottom-right **Gabung Grup** dropdown, positioned above the mobile bottom navigation. It uses the existing `react-social-icons` library for WhatsApp (`#25D366`) and Telegram (`#229ED9`) logos. Invitations are grouped by package name. `GET /api/users/me/groups` fetches only packages with configured groups and a verified/unexpired payment, direct enrollment grant, or currently available trial access. The endpoint preserves active-session checks and uses private/no-store responses; the menu fetches on opening and refreshes every 30 seconds while open. Packages with paid or enrollment access remain eligible after sales close. Card/detail group buttons use the same social logos.
+
+Packages have optional `telegramGroupUrl` and `whatsappGroupUrl` fields, managed in the admin package form. Only HTTPS links on `t.me`/`telegram.me` and `chat.whatsapp.com`, respectively, are accepted; blank fields clear saved links. The public package list/detail responses omit invitation URLs, and the user layout omits them from hydrated package data.
+
+`GET /api/packages/[packageId]/groups` preserves the active-session guard and returns links only to admins, users with verified/unexpired package payments, direct enrollment grants (`UserPurchase.paymentId = null`, not deleted), or logged-in users with an available trial package. Paid access remains valid after sales close. Pending/rejected/expired purchases do not unlock groups. Responses are private and not cached; client queries are scoped to the signed-in email and refresh every 30 seconds. The Beli Paket cards and detail dialogs display join buttons for eligible users; public landing cards do not fetch links. Joining occurs through the external group invitation.
+
+Migration: `prisma/migrations/20261202000000_package_group_links/migration.sql`. It has **not been applied**; apply it before running this schema against an existing database. Prisma Client was generated locally. Tests have been added/updated but not run; build/dev server were not run. ESLint passed; repository TypeScript checking still reports the existing video-test fixture/mock errors.
+
+## Access rules
+
 Admin Settings offers 1, 3, 6, or 12 months per package. API and database validation accept any positive integer number of months, independently of dropdown choices. Adding a dropdown option does not require a schema migration. Existing packages receive 1 year during the initial migration; new packages default to 1 month.
 
 - `Package.startDate/endDate` define the sales window. Closing sales does not end an existing purchase's access. Tryouts retain their own scheduling window.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
+import { validateQuestion } from '@/lib/questionValidation';
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ tryoutId: string }> }) {
   const authError = await requireAdmin();
@@ -26,11 +27,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         SELECT id FROM tryouts WHERE id = ${tryoutId} AND "deletedAt" IS NULL FOR UPDATE
       `;
       if (rows.length === 0) return { error: 'Tryout tidak ditemukan.', status: 404 };
+      const target = await tx.tryout.findUniqueOrThrow({ where: { id: tryoutId } });
       const questions = await tx.question.findMany({
-        where: { id: { in: questionIds }, deletedAt: null }, select: { id: true },
+        where: { id: { in: questionIds }, deletedAt: null }, include: { options: { orderBy: { optionIndex: 'asc' } } },
       });
       if (questions.length !== questionIds.length) {
         return { error: 'Sebagian soal sudah tidak tersedia. Muat ulang bank soal.', status: 409 };
+      }
+      if (questions.some((question) => validateQuestion(question))) {
+        return { error: 'Lengkapi soal dan kelima pilihan A–E sebelum menambahkannya ke tryout.', status: 400 };
+      }
+      if (questions.some((question) => target.type === 'SKB' ? question.correctAnswer == null : question.category === 'SKB')) {
+        return { error: target.type === 'SKB' ? 'Semua soal SKB wajib memiliki kunci jawaban. Lengkapi kunci soal terlebih dahulu.' : 'Soal SKD wajib memiliki kategori TWK/TIU/TKP.', status: 400 };
       }
       const existing = await tx.tryoutQuestion.findMany({
         where: { tryoutId }, select: { questionId: true, sortOrder: true },
@@ -40,7 +48,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const lastOrder = existing.reduce((max, link) => Math.max(max, link.sortOrder), 0);
       if (newIds.length === 0) return { addedCount: 0 };
       const added = await tx.tryoutQuestion.createMany({
-        data: newIds.map((questionId, index) => ({ tryoutId, questionId, sortOrder: lastOrder + index + 1 })),
+        data: newIds.map((questionId, index) => ({ tryoutId, questionId, sortOrder: lastOrder + index + 1,
+          optionWeights: questions.find((q) => q.id === questionId)!.options.map((option, i) => {
+            const question = questions.find((q) => q.id === questionId)!;
+            if (target.type === 'SKB' && question.category !== 'SKB') return i === question.correctAnswer ? 5 : 0;
+            return option.tkpValue ?? (question.category === 'TKP' ? 0 : i === question.correctAnswer ? (target.type === 'SKB' ? 5 : 1) : 0);
+          }),
+        })),
         skipDuplicates: true,
       });
       return { addedCount: added.count };

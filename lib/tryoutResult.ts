@@ -5,6 +5,7 @@ export function getAttemptStatistics(questions: Question[], answers: Record<numb
     TWK: { correct: 0, wrong: 0, empty: 0, ungraded: 0 },
     TIU: { correct: 0, wrong: 0, empty: 0, ungraded: 0 },
     TKP: { correct: 0, wrong: 0, empty: 0, ungraded: 0 },
+    SKB: { correct: 0, wrong: 0, empty: 0, ungraded: 0 },
   };
   questions.forEach((question, index) => {
     const answer = answers[index];

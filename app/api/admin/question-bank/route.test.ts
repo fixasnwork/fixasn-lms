@@ -37,6 +37,13 @@ describe('admin question bank catalog', () => {
     await GET(request('tryoutId=5&topic=unassigned'));
     expect(db.question.findMany.mock.calls[0][0].where.topicId).toBeNull();
   });
+  it('combines usage and position filters without imposing a position access restriction', async () => {
+    await GET(request('tryoutId=5&usage=SKB&position=2'));
+    expect(db.question.findMany.mock.calls[0][0].where).toMatchObject({ usages: { has: 'SKB' }, positions: { some: { positionId: 2 } } });
+    db.question.findMany.mockClear();
+    await GET(request('tryoutId=5'));
+    expect(db.question.findMany.mock.calls[0][0].where).not.toHaveProperty('positions');
+  });
   it.each(['tryoutId=0', 'tryoutId=5&page=-1', 'tryoutId=5&category=OTHER', 'tryoutId=5&topic=nope'])('rejects invalid filters %s', async (query) => {
     expect((await GET(request(query))).status).toBe(400);
     expect(db.question.findMany).not.toHaveBeenCalled();

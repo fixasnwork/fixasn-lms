@@ -1,71 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { questionPositionCreate, validateQuestionPositions } from '@/lib/questionAdmin';
 import { requireAdmin } from '@/lib/adminAuth';
 import type { Question } from '@/lib/types';
-import { isValidOptionWeight } from '@/lib/questionWeights';
+import { normalizeOptions, validateQuestion, type AdminQuestionInput as QuestionInput } from '@/lib/questionValidation';
 import { validateQuestionTopic } from '@/lib/questionTopics';
-
-interface QuestionOptionInput {
-  optionIndex?: number;
-  optionText?: string | null;
-  optionImage?: string | null;
-  tkpValue?: number | null;
-}
-
-interface QuestionInput {
-  category?: string;
-  topicId?: number | null;
-  question?: string;
-  questionImage?: string | null;
-  correctAnswer?: number | null;
-  explanation?: string | null;
-  explanationImage?: string | null;
-  options?: QuestionOptionInput[];
-}
 
 function parseId(value: string): number | null {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-function normalizeOptions(body: QuestionInput): QuestionOptionInput[] {
-  return (body.options ?? [])
-    .slice(0, 5)
-    .map((option, index) => ({
-      optionIndex: Number.isInteger(option.optionIndex) ? option.optionIndex : index,
-      optionText: option.optionText?.trim() ? option.optionText : null,
-      optionImage: option.optionImage || null,
-      tkpValue: option.tkpValue ?? null,
-    }))
-    .filter((option) => option.optionText || option.optionImage);
-}
-
-function validateQuestion(body: QuestionInput) {
-  const category = body.category ?? 'TWK';
-  if (!['TWK', 'TIU', 'TKP'].includes(category)) {
-    return 'category must be TWK, TIU, or TKP';
-  }
-
-  if (!body.question?.trim() && !body.questionImage) {
-    return 'Question text or image is required';
-  }
-
-  if (normalizeOptions(body).length < 2) {
-    return 'At least two options are required';
-  }
-
-  if (normalizeOptions(body).some((option) => option.tkpValue != null && !isValidOptionWeight(option.tkpValue))) {
-    return 'Bobot jawaban harus bilangan bulat antara 0 dan 2147483647';
-  }
-
-  if (category !== 'TKP') {
-    const correctAnswer = Number(body.correctAnswer);
-    if (!Number.isInteger(correctAnswer) || correctAnswer < 0 || correctAnswer > 4) {
-      return 'correctAnswer must be between 0 and 4';
-    }
-  }
-
-  return null;
 }
 
 function mapQuestion(row: {
@@ -97,6 +40,8 @@ function mapQuestion(row: {
     correctAnswer: row.correctAnswer,
     explanation: row.explanation,
     explanationImage: row.explanationImage,
+    usages: (row as typeof row & { usages?: Question['usages'] }).usages,
+    positionIds: (row as typeof row & { positions?: { positionId: number }[] }).positions?.map((link) => link.positionId) ?? [],
     options: row.options.map((option) => ({
       id: option.id,
       questionId: option.questionId,
@@ -131,6 +76,8 @@ export async function PUT(
       return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
+    const positionError = await validateQuestionPositions(body);
+    if (positionError) return NextResponse.json({ error: positionError }, { status: 400 });
     const topicError = await validateQuestionTopic(body.topicId, body.category ?? 'TWK');
     if (topicError) return NextResponse.json({ error: topicError }, { status: 400 });
 
@@ -142,16 +89,22 @@ export async function PUT(
       return NextResponse.json({ error: 'Question is not linked to this tryout' }, { status: 404 });
     }
 
+    const incompatible = await prisma.tryoutQuestion.count({ where: { questionId, tryout: body.category === 'SKB' ? { type: 'SKD' } : body.correctAnswer == null ? { type: 'SKB' } : { id: -1 } } });
+    if (incompatible) return NextResponse.json({ error: 'Perubahan ini tidak sesuai dengan tryout lain yang memakai soal. Periksa kategori dan kunci.' }, { status: 409 });
+    const target = await prisma.tryout.findUniqueOrThrow({ where: { id: tryoutId }, select: { type: true } });
     const options = normalizeOptions(body);
     const question = await prisma.$transaction(async (tx) => {
+      const previousOptions = await tx.questionOption.findMany({ where: { questionId }, orderBy: { optionIndex: 'asc' } });
       await tx.question.update({
         where: { id: questionId },
         data: {
           category: body.category ?? 'TWK',
+          usages: body.usages ?? (body.category === 'SKB' ? ['SKB'] : ['SKD']),
+          ...(body.positionIds !== undefined ? { positions: { deleteMany: {}, ...questionPositionCreate(body) } } : {}),
           topicId: body.topicId ?? null,
           question: body.question ?? '',
           questionImage: body.questionImage || null,
-          correctAnswer: body.category === 'TKP' ? null : Number(body.correctAnswer),
+          correctAnswer: body.correctAnswer ?? null,
           explanation: body.explanation || null,
           explanationImage: body.explanationImage || null,
         },
@@ -164,17 +117,20 @@ export async function PUT(
           optionIndex: option.optionIndex ?? index,
           optionText: option.optionText ?? null,
           optionImage: option.optionImage ?? null,
-          tkpValue: option.tkpValue ?? null,
+          tkpValue: previousOptions[index]?.tkpValue ?? null,
         })),
       });
 
+      await tx.tryoutQuestion.update({ where: { tryoutId_questionId: { tryoutId, questionId } }, data: { optionWeights: body.optionWeights ?? options.map((option) => option.tkpValue ?? 0) } });
       return tx.question.findUniqueOrThrow({
         where: { id: questionId },
-        include: { options: { orderBy: { optionIndex: 'asc' } } },
+        include: { positions: true, options: { orderBy: { optionIndex: 'asc' } } },
       });
     });
 
-    return NextResponse.json({ success: true, question: mapQuestion(question) });
+    const mapped = mapQuestion(question);
+    const optionWeights = body.optionWeights ?? options.map((option) => option.tkpValue ?? 0);
+    return NextResponse.json({ success: true, question: { ...mapped, optionWeights, options: mapped.options.map((option, i) => ({ ...option, tkpValue: optionWeights[i] })), type: target.type } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json({ error: message }, { status: 500 });
@@ -196,8 +152,9 @@ export async function DELETE(
   }
 
   try {
-    await prisma.tryoutQuestion.delete({
-      where: { tryoutId_questionId: { tryoutId, questionId } },
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tryouts WHERE id = ${tryoutId} FOR UPDATE`;
+      await tx.tryoutQuestion.delete({ where: { tryoutId_questionId: { tryoutId, questionId } } });
     });
 
     return NextResponse.json({ success: true });

@@ -57,6 +57,8 @@ export async function GET(
 		return NextResponse.json({ error: "Invalid tryoutId" }, { status: 400 });
 	}
 
+  const target = await prisma.tryout.findUnique({ where: { id: tryoutId }, select: { type: true } });
+  if (target?.type === 'SKB') return NextResponse.json({ error: 'Ranking SKB belum tersedia.' }, { status: 409 });
 	const period = normalisePeriod(request.nextUrl.searchParams.get("period"));
 	const since = periodSince(period);
 

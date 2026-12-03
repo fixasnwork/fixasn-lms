@@ -23,16 +23,18 @@ export default function AdminSidebar() {
 
   const navItems: NavItem[] = [
     { id: 'dashboard', icon: '📊', label: 'Dashboard' },
+    { id: 'packages', icon: '📦', label: 'Paket' },
+    { id: 'tryouts', icon: '🎯', label: 'Tryout' },
     { id: 'soal', icon: '📝', label: 'Bank Soal' },
-    { id: 'payments', icon: '💳', label: 'Pembayaran' },
-    { id: 'settings', icon: '⚙️', label: 'Pengaturan' },
     { id: 'video', icon: '🎬', label: 'Video Belajar' },
+    { id: 'payments', icon: '💳', label: 'Pembayaran' },
     { id: 'landing', icon: '🌐', label: 'Landing Page' },
+    { id: 'settings', icon: '⚙️', label: 'Pengaturan' },
   ];
   const primaryMobileItems = navItems.slice(0, 3);
   const moreMobileItems = navItems.slice(3);
 
-  const currentPage = pathname?.split('/').pop() || 'dashboard';
+  const currentPage = pathname?.split('/')[2] || 'dashboard';
 
   const handleNav = (id: string) => {
     setIsMoreOpen(false);

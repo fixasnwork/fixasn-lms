@@ -4,7 +4,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, BatteryCharging, Check, CirclePlay, ClipboardList, Clock3, Flag, LogOut, NotebookPen, RotateCcw, Save, ShieldCheck, VolumeX, Wifi } from "lucide-react";
-import type { Question } from "@/lib/types";
+import type { Question, PassingGrade } from "@/lib/types";
+import { isOfficialSkdScale, passingGradeDescription } from "@/lib/passingGrade";
 import { getScore, formatTime } from "@/lib/scoring";
 import { Button, Card, Modal } from "@/components/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/shadcn/dialog";
@@ -75,7 +76,7 @@ function QuestionGrid({
       <dl aria-label="Soal terjawab per kategori" className="mt-2 flex shrink-0 gap-2">
         {visibleSections.map(({ label, color, indices }) => (
           <div key={label} className="min-w-0 flex-1 rounded-lg bg-slate-50 px-2 py-2 text-center">
-            <dt className="text-xs font-semibold" style={{ color }}>{label}</dt>
+            <dt className="text-xs font-semibold" style={{ color }}>{label === "SKB" ? "Soal" : label}</dt>
             <dd className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
               {indices.filter((index) => answers[index] >= 0).length}<span className="sr-only"> dari </span><span aria-hidden="true">/</span>{indices.length}
             </dd>
@@ -99,7 +100,7 @@ function QuestionGrid({
       >
         {visibleSections.map((sec) => (
             <div key={sec.label} className="mb-3">
-              <p className="mb-1.5 text-xs font-bold" style={{ color: sec.color }}>{sec.label}</p>
+              <p className="mb-1.5 text-xs font-bold" style={{ color: sec.color }}>{sec.label === "SKB" ? "Soal" : sec.label}</p>
               <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-5 gap-1.5">
                 {sec.indices.map((gi) => {
                   const isActive = gi === cur;
@@ -151,6 +152,7 @@ function QuestionGrid({
 
 // ── Main Component ──
 interface TryoutEngineProps {
+  passingGrade?: PassingGrade;
   attemptId?: string;
   questions: Question[];
   durationMin: number;
@@ -177,6 +179,7 @@ interface TryoutEngineProps {
 }
 
 export default function TryoutEngine({
+  passingGrade,
   attemptId,
   questions,
   durationMin,
@@ -389,7 +392,7 @@ export default function TryoutEngine({
   }, [onExit]);
 
   // Scoring
-  const totals = { TWK: 0, TIU: 0, TKP: 0 };
+  const totals = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
   questions.forEach((q, i) => {
     totals[q.category] += getScore(q, answers[i]);
   });
@@ -445,6 +448,7 @@ export default function TryoutEngine({
             )}
           </div>
 
+          {passingGrade && <div className="mb-5 space-y-2 rounded-xl bg-slate-50 p-3 text-left text-xs leading-relaxed text-slate-600"><p>{passingGradeDescription(passingGrade)}</p>{passingGrade.type === 'SKD' && passingGrade.preset === 'cpns-2026' && !isOfficialSkdScale(questions) && <p>Jumlah soal atau bobot tryout ini belum sesuai preset CPNS. Status passing grade belum dapat ditentukan.</p>}</div>}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
             {preparationTips.map(({ Icon, label, color }) => (
               <div
@@ -487,13 +491,13 @@ export default function TryoutEngine({
 
   // ── PHASE: RESULT ──
   if (phase === "result") {
-    if (!showReview) return <TryoutCompletion questions={questions} answers={answers} totalScore={totals.TWK + totals.TIU + totals.TKP} onReview={() => setShowReview(true)} onBack={() => onBack?.()} />;
+    if (!showReview) return <TryoutCompletion questions={questions} answers={answers} totalScore={totals.TWK + totals.TIU + totals.TKP + totals.SKB} onReview={() => setShowReview(true)} onBack={() => onBack?.()} />;
     return (
       <TryoutReviewMode
         questions={questions}
         answers={answers}
         name={setName}
-        scores={{ twk: totals.TWK, tiu: totals.TIU, tkp: totals.TKP }}
+        scores={{ twk: totals.TWK, tiu: totals.TIU, tkp: totals.TKP, total: totals.TWK + totals.TIU + totals.TKP + totals.SKB }}
         raguRaguFlags={raguRagu}
         onBack={() => onBack?.()}
         onRetry={retry}
@@ -507,6 +511,7 @@ export default function TryoutEngine({
     { label: "TWK", indices: [], color: "#1D4ED8" },
     { label: "TIU", indices: [], color: "#6D28D9" },
     { label: "TKP", indices: [], color: "#92400E" },
+    { label: "SKB", indices: [], color: "#1D4ED8" },
   ];
   questions.forEach((question, index) => {
     sections.find((section) => section.label === question.category)?.indices.push(index);

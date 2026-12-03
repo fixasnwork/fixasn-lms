@@ -50,6 +50,21 @@ function makePutRequest(body: Record<string, unknown>) {
 }
 
 describe('PUT /api/packages/[packageId]', () => {
+  it('updates and clears group links explicitly', async () => {
+    const { default: prisma } = await import('@/lib/prisma');
+    const response = await PUT(makePutRequest({ telegramGroupUrl: null, whatsappGroupUrl: 'https://chat.whatsapp.com/Updated' }), { params: Promise.resolve({ packageId: '1' }) });
+    expect(response.status).toBe(200);
+    expect(prisma.package.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ telegramGroupUrl: null, whatsappGroupUrl: 'https://chat.whatsapp.com/Updated' }) }));
+  });
+
+  it('preserves group fields when omitted from a partial update', async () => {
+    const { default: prisma } = await import('@/lib/prisma');
+    await PUT(makePutRequest({ name: 'Renamed' }), { params: Promise.resolve({ packageId: '1' }) });
+    const call = vi.mocked(prisma.package.update).mock.calls.at(-1)?.[0];
+    expect(call?.data).not.toHaveProperty('telegramGroupUrl');
+    expect(call?.data).not.toHaveProperty('whatsappGroupUrl');
+  });
+
   it('updates startDate', async () => {
     const response = await PUT(makePutRequest({ startDate: '2026-07-01T00:00:00Z' }), {
       params: Promise.resolve({ packageId: '1' }),

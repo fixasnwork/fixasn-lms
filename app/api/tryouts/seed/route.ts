@@ -6,6 +6,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { DEFAULT_PACKAGE_BANKS } from '@/data/questions';
+import { resolvePassingGrade } from '@/lib/passingGrade';
 
 export async function POST() {
   try {
@@ -47,6 +48,7 @@ export async function POST() {
         } else {
           const created = await prisma.tryout.create({
             data: {
+              passingGrade: resolvePassingGrade('SKD', null),
               name: tryoutInput.name,
               isTrial: tryoutInput.isTrial,
               sortOrder: tryoutInput.sortOrder,

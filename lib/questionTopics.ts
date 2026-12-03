@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import type { QuestionCategory } from "@/lib/types";
 
 export function isQuestionCategory(value: unknown): value is QuestionCategory {
-  return value === "TWK" || value === "TIU" || value === "TKP";
+  return value === "TWK" || value === "TIU" || value === "TKP" || value === "SKB";
 }
 
 export function normalizeTopicName(value: unknown): string | null {
@@ -19,7 +19,7 @@ export async function validateQuestionTopic(topicId: unknown, category: string):
   }
   const topic = await prisma.questionTopic.findUnique({ where: { id: topicId }, select: { category: true } });
   if (!topic) return "Topik tidak ditemukan. Muat ulang daftar topik.";
-  return topic.category === category ? null : "Topik harus sesuai dengan kategori soal.";
+  return category === "SKB" || topic.category === "SKB" || topic.category === category ? null : "Topik harus sesuai dengan kategori soal.";
 }
 
 export function topicErrorResponse(error: unknown) {

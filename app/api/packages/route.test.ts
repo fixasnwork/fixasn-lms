@@ -13,6 +13,7 @@ const { mockPackage } = vi.hoisted(() => ({
     id: 1,
     name: 'Test Pkg',
     description: 'desc',
+    telegramGroupUrl: 'https://t.me/+private', whatsappGroupUrl: 'https://chat.whatsapp.com/Private',
     price: 50000,
     isTrial: false,
     accessDurationMonths: 1,
@@ -52,6 +53,8 @@ describe('GET /api/packages', () => {
     expect(response.status).toBe(200);
     const data = await response.json();
     expect(Array.isArray(data.packages)).toBe(true);
+    expect(data.packages[0]).not.toHaveProperty('telegramGroupUrl');
+    expect(data.packages[0]).not.toHaveProperty('whatsappGroupUrl');
   });
 
   it('each package has required fields', async () => {
@@ -87,6 +90,21 @@ describe('GET /api/packages', () => {
 });
 
 describe('POST /api/packages', () => {
+  it('stores optional group links without publishing them in package responses', async () => {
+    const { default: prisma } = await import('@/lib/prisma');
+    const response = await POST(makeRequest({ name: 'With Groups', telegramGroupUrl: 'https://t.me/+invite', whatsappGroupUrl: 'https://chat.whatsapp.com/Invite' }));
+    expect(response.status).toBe(201);
+    expect(prisma.package.create).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ telegramGroupUrl: 'https://t.me/+invite', whatsappGroupUrl: 'https://chat.whatsapp.com/Invite' }) }));
+    const body = await response.json();
+    expect(body.package).not.toHaveProperty('telegramGroupUrl');
+    expect(body.package).not.toHaveProperty('whatsappGroupUrl');
+  });
+
+  it('rejects unrelated group URL hosts', async () => {
+    const response = await POST(makeRequest({ name: 'Bad Link', telegramGroupUrl: 'https://example.com/invite' }));
+    expect(response.status).toBe(400);
+  });
+
   it('returns 400 when name is missing', async () => {
     const response = await POST(makeRequest({}));
     expect(response.status).toBe(400);

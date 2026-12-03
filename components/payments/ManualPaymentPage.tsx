@@ -4,10 +4,11 @@ import { Suspense, useState, type ChangeEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ClipboardList, Clock3, Copy, CreditCard, FileQuestion, Landmark, PackageOpen, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Clock3, Copy, CreditCard, Landmark, PackageOpen, Upload, X } from "lucide-react";
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/shadcn/button";
 import PageLoading from "@/components/ui/PageLoading";
+import PackageDetailsContent from "@/components/packages/PackageDetailsContent";
 import { SocialIcon } from "react-social-icons/component";
 import "react-social-icons/whatsapp";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/shadcn/dialog";
@@ -107,14 +108,7 @@ function PaymentContent({ packageId }: { packageId: number }) {
 
   const tryouts = (pkg.tryoutCount ?? 0) > 0 || !pkg.includesVideoPembelajaran;
   const openHref = tryouts ? "/tryout" : "/video";
-  const tryoutCount = pkg.tryoutCount ?? 0;
   const busy = createPayment.isPending || readingFile;
-  const features = [
-    { icon: ClipboardList, title: `${tryoutCount} tryout SKD`, description: tryoutCount > 0 ? "Jumlah tryout yang kamu dapatkan dalam paket ini." : "Paket ini tidak menyertakan tryout SKD.", iconClassName: "bg-blue-50 text-blue-600" },
-    { icon: Clock3, title: `Akses ${accessDurationLabel(pkg.accessDurationMonths)}`, description: "Masa akses dimulai setelah pembayaran diverifikasi admin.", iconClassName: "bg-amber-50 text-amber-600" },
-    ...(tryouts ? [{ icon: FileQuestion, title: "110 soal · 100 menit/sesi", description: "Latihan TWK, TIU, dan TKP dalam setiap sesi tryout.", iconClassName: "bg-violet-50 text-violet-600" }] : []),
-    ...(pkg.includesVideoPembelajaran ? [{ icon: BookOpen, title: "Video pembelajaran", description: "Akses materi video pembelajaran untuk mendukung persiapanmu.", iconClassName: "bg-emerald-50 text-emerald-600" }] : []),
-  ];
 
   if (step === "done") return (
     <div className={`${surface} mx-auto flex max-w-xl flex-col items-center gap-5 py-10 text-center`}>
@@ -131,12 +125,11 @@ function PaymentContent({ packageId }: { packageId: number }) {
     <Dialog open={step === "pay" && !active && !pending} onOpenChange={(open) => { if (!busy) setStep(open ? "pay" : "detail"); }}>
     <div className="mx-auto max-w-6xl space-y-6">
       <Link href="/buy" className={backLink}><ArrowLeft aria-hidden="true" className="size-4" />Kembali ke Beli Paket</Link>
-      <header><p className="mb-3 text-sm font-medium text-primary">Detail Paket</p><h1 className="text-3xl font-semibold leading-tight tracking-tight text-brand-dark sm:text-4xl"><Highlight lineClassName="-bottom-2 h-2 text-yellow-400">{pkg.name}</Highlight></h1><p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">{pkg.description}</p></header>
+      <header><p className="mb-3 text-sm font-medium text-primary">Detail Paket</p><h1 className="text-3xl font-semibold leading-tight tracking-tight text-brand-dark sm:text-4xl"><Highlight lineClassName="-bottom-2 h-2 text-yellow-400">{pkg.name}</Highlight></h1><p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">Kenali isi paket dan pilih latihan untuk mendukung persiapanmu.</p></header>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
         <div className="space-y-6">
-          <section aria-labelledby="package-includes" className={surface}>
-            <h2 id="package-includes" className="text-lg font-semibold text-brand-dark">Isi paket belajarmu</h2>
-            <ul className="mt-6 space-y-6">{features.map(({ icon: Icon, title, description, iconClassName }) => <li key={title} className="flex gap-4"><span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", iconClassName)}><Icon className="size-5" aria-hidden="true" /></span><div><h3 className="font-medium text-foreground">{title}</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p></div></li>)}</ul>
+          <section aria-label="Isi paket belajarmu" className={surface}>
+            <PackageDetailsContent key={pkg.id} pkg={pkg} />
           </section>
           <section className={surface}><h2 className="text-lg font-semibold text-brand-dark">Cara membeli paket</h2><ol className="mt-5 space-y-4 text-sm leading-6 text-muted-foreground">{["Lanjutkan ke pembayaran untuk melihat rekening tujuan.", "Transfer sesuai nominal, lalu kirim bukti pembayaran.", "Tunggu verifikasi admin, kemudian buka paket dari halaman Beli Paket."].map((text, index) => <li key={text} className="flex gap-3"><span className="font-semibold text-primary">{index + 1}.</span>{text}</li>)}</ol></section>
           {step === "pay" && !active && !pending && <DialogContent showCloseButton={!busy} className="max-h-[90dvh] overflow-y-auto rounded-2xl p-5 ring-0 sm:max-w-2xl sm:p-7">

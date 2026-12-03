@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAttempt } from "@/hooks/useTryoutQueries";
 import TryoutCompletion from "@/components/tryout/TryoutCompletion";
 import PageLoading from "@/components/ui/PageLoading";
+import { evaluatePassingGrade } from "@/lib/passingGrade";
 
 export default function TryoutResultPage({ params }: { params: Promise<{ attemptId: string }> }) {
   const { attemptId } = use(params);
@@ -24,5 +25,5 @@ export default function TryoutResultPage({ params }: { params: Promise<{ attempt
 
   if (isPending || !data?.attempt.finishedAt) return <PageLoading label="Memuat hasil tryout..." />;
 
-  return <TryoutCompletion questions={data.tryout.questions} answers={data.attempt.answers} totalScore={data.attempt.totalScore} tryoutId={data.tryout.id} onReview={() => router.push(`/tryout/${attemptId}`)} onBack={() => router.push("/tryout")} />;
+  return <TryoutCompletion questions={data.tryout.questions} answers={data.attempt.answers} totalScore={data.attempt.totalScore} tryoutId={data.tryout.id} reportHref={`/tryout/${attemptId}/raport`} passingGradeResult={evaluatePassingGrade(data.tryout, data.attempt)} onReview={() => router.push(`/tryout/${attemptId}`)} onBack={() => router.push("/tryout")} />;
 }

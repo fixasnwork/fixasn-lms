@@ -11,18 +11,18 @@ export function getScore(
 	if (q.category === "TKP") {
 		return 0;
 	}
-	return answerIdx === q.correctAnswer ? 1 : 0;
+	return answerIdx === q.correctAnswer ? (q.category === 'SKB' ? 5 : 1) : 0;
 }
 
 export function calculateScoring(
 	questions: Question[],
 	answers: Record<number, number>,
-): { TWK: number; TIU: number; TKP: number; total: number } {
-	const totals = { TWK: 0, TIU: 0, TKP: 0 };
+): { TWK: number; TIU: number; TKP: number; SKB: number; total: number } {
+	const totals = { TWK: 0, TIU: 0, TKP: 0, SKB: 0 };
 	questions.forEach((q, i) => {
 		totals[q.category] += getScore(q, answers[i]);
 	});
-	return { ...totals, total: totals.TWK + totals.TIU + totals.TKP };
+	return { ...totals, total: totals.TWK + totals.TIU + totals.TKP + totals.SKB };
 }
 
 export function formatTime(seconds: number): string {

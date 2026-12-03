@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import QuestionBankPicker from './QuestionBankPicker';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn(), refetch: vi.fn(), fail: false }));
+vi.mock('@/hooks/usePositions', () => ({ usePositions: () => ({ data: [], isError: false }) }));
 vi.mock('@/hooks/useQuestionTopics', () => ({ useQuestionTopics: () => ({ data: [
   { id: 7, category: 'TWK', name: 'Pancasila' }, { id: 8, category: 'TIU', name: 'Deret' },
 ], isError: false }) }));

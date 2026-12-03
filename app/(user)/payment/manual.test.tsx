@@ -46,7 +46,7 @@ describe("selected package checkout", () => {
   it("shows selected details and opens the payment form in a dialog", async () => {
     render(<PaymentPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Paket Pilihan" })).toBeDefined();
-    expect(screen.getByText("5 tryout SKD")).toBeDefined();
+    expect(screen.getByText("5 tryout")).toBeDefined();
     expect(screen.getByRole("link", { name: "Butuh bantuan? Hubungi admin" })).toBeDefined();
     expect(screen.queryByText("Paket Lain")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();

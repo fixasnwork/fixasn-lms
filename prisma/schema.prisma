@@ -100,6 +100,9 @@ model Package {
   tryoutCount Int      @default(0)
   price       Int      @default(0)
   description String   @default("") @db.Text
+  benefits    String[] @default([])
+  telegramGroupUrl String? @db.Text
+  whatsappGroupUrl String? @db.Text
   isTrial     Boolean  @default(false)
   // When true, an active (non-rejected, non-expired) UserPurchase on this package
   // grants the user access to the /video catalog. Default false preserves existing
@@ -129,6 +132,10 @@ model Package {
 model Tryout {
   id        Int      @id @default(autoincrement())
   name      String   @db.Text
+  type      String   @default("SKD") @db.Text
+  passingGrade Json?
+  positionId Int?
+  position   Position? @relation(fields: [positionId], references: [id], onDelete: Restrict)
   isTrial   Boolean  @default(false)
   sortOrder Int      @default(0)
   durationMin Int    @default(100)
@@ -147,6 +154,7 @@ model Tryout {
   tryoutQuestions TryoutQuestion[]
   attempts        TryoutAttempt[]
 
+  @@index([positionId])
   @@map("tryouts")
 }
 
@@ -183,6 +191,8 @@ model QuestionTopic {
 model Question {
   id               Int      @id @default(autoincrement())
   category         String   @db.Text
+  usages           String[] @default(["SKD"])
+  positions         QuestionPosition[]
   topicId          Int?
   question         String   @db.Text
   questionImage    String?  @db.Text
@@ -198,7 +208,7 @@ model Question {
   updatedIP String?   @db.Text
   deletedAt DateTime? @db.Timestamptz(6)
 
-  topic           QuestionTopic? @relation(fields: [topicId, category], references: [id, category], onDelete: Restrict, onUpdate: Cascade)
+  topic           QuestionTopic? @relation(fields: [topicId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   options         QuestionOption[]
   tryoutQuestions TryoutQuestion[]
 
@@ -228,6 +238,8 @@ model TryoutQuestion {
   tryoutId   Int
   questionId Int
   sortOrder  Int @default(0)
+  // An empty array retains legacy bank weights; explicit A-E weights belong to this tryout.
+  optionWeights Int[] @default([])
 
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
@@ -352,6 +364,11 @@ model TryoutAttempt {
   userId     String  @db.Text
   userName   String  @db.Text
   tryoutId   Int
+  // Immutable version of the complete tryout when a new attempt is created.
+  snapshot   Json?
+  snapshotQuestionCount Int?
+  snapshotDurationMin Int?
+  type       String @default("SKD") @db.Text
   twkScore   Int        @default(0)
   tiuScore   Int        @default(0)
   tkpScore   Int        @default(0)
@@ -373,6 +390,29 @@ model TryoutAttempt {
   answers AttemptAnswer[]
 
   @@map("tryoutAttempts")
+}
+
+model Position {
+  id        Int @id @default(autoincrement())
+  name      String @unique @db.VarChar(120)
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  tryouts   Tryout[]
+  questions QuestionPosition[]
+
+  @@map("positions")
+}
+
+model QuestionPosition {
+  questionId Int
+  positionId  Int
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  position Position @relation(fields: [positionId], references: [id], onDelete: Restrict)
+
+  @@id([questionId, positionId])
+  @@index([positionId])
+  @@map("questionPositions")
 }
 
 model AttemptAnswer {
