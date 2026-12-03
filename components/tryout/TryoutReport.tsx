@@ -8,6 +8,7 @@ import { getTryoutReport, reportDuration, type ReportGroup, type ReportStatus } 
 import { getAttemptStatistics } from "@/lib/tryoutResult";
 import { evaluatePassingGrade } from "@/lib/passingGrade";
 import PassingGradeStatus from "./PassingGradeStatus";
+import ReportShareDialog from "./ReportShareDialog";
 
 const surface = "rounded-2xl bg-white p-4 sm:p-6";
 const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
@@ -84,6 +85,7 @@ export default function TryoutReport({ attempt, tryout }: AttemptWithTryout) {
         <p className="mt-2 text-xs leading-relaxed text-slate-500">{date} WIB{tryout.positionName ? ` · ${tryout.positionName}` : ""}</p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <ReportShareDialog attempt={attempt} tryout={tryout} />
         <Link href="/tryout" className={`${action} bg-slate-100 text-slate-700 hover:bg-slate-200`}><ArrowLeft aria-hidden="true" className="size-4" />Daftar tryout</Link>
         <Link href={base} className={`${action} bg-brand text-white hover:bg-brand-dark`}><BookOpen aria-hidden="true" className="size-4" />Pembahasan</Link>
       </div>
