@@ -107,7 +107,7 @@ export async function generateReportShareImage(data: ReportShareData, format: Re
   data.categories.forEach((entry, index) => {
     const y = start + index * 58;
     text(entry.category, 32, y + 15, 23, 800, '#172B47');
-    text(descriptions[entry.category], 89, y + 14, 9, 500, muted, 137);
+    text(descriptions[entry.category], 105, y + 14, 9, 500, muted, 121);
     text(String(entry.score), 286, y + 15, 22, 800, '#172B47', 60, 'right');
     if (entry.maximum != null) text(`/${entry.maximum}`, 290, y + 14, 11, 500, muted, 47);
     text(entry.threshold == null ? '—' : String(entry.threshold), 402, y + 15, 17, 500, muted, 55, 'right');
