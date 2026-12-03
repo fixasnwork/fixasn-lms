@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { Question, Tryout } from '@/lib/types';
 import { getScore } from '@/lib/scoring';
+import { resolvePassingGrade } from '@/lib/passingGrade';
 
 export const snapshotInclude = {
   position: true,
@@ -10,7 +11,7 @@ export const snapshotInclude = {
   },
 } satisfies Prisma.TryoutInclude;
 
-type Source = Prisma.TryoutGetPayload<{ include: typeof snapshotInclude }>;
+type Source = Omit<Prisma.TryoutGetPayload<{ include: typeof snapshotInclude }>, 'passingGrade'> & { passingGrade?: unknown };
 export type TryoutSnapshot = Tryout & { snapshotVersion: 1 };
 
 export function makeTryoutSnapshot(source: Source): TryoutSnapshot {
@@ -32,6 +33,7 @@ export function makeTryoutSnapshot(source: Source): TryoutSnapshot {
   });
   return {
     snapshotVersion: 1, id: source.id, name: source.name, type,
+    passingGrade: resolvePassingGrade(type, source.passingGrade),
     positionId: source.positionId, positionName: source.position?.name ?? null,
     isTrial: source.isTrial, durationMin: source.durationMin, sortOrder: source.sortOrder,
     questions, startDate: source.startDate?.toISOString() ?? null, endDate: source.endDate?.toISOString() ?? null,

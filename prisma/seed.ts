@@ -8,6 +8,7 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { getPostgresConnectionOptions } from "../lib/postgresConnection";
+import { resolvePassingGrade } from "../lib/passingGrade";
 
 async function main() {
   const { DEFAULT_PACKAGES, DEFAULT_BANK_ACCOUNTS } = await import("../data/packages");
@@ -101,7 +102,7 @@ async function main() {
         const now = new Date();
         const farFuture = new Date('2099-12-31T23:59:59Z');
         const created = await prisma.tryout.create({
-          data: { name: t.name, isTrial: t.isTrial, sortOrder: t.sortOrder, durationMin: t.isTrial ? 15 : 100, startDate: now, endDate: farFuture },
+          data: { name: t.name, isTrial: t.isTrial, sortOrder: t.sortOrder, durationMin: t.isTrial ? 15 : 100, startDate: now, endDate: farFuture, passingGrade: resolvePassingGrade('SKD', null) },
         });
         tryoutId = created.id;
       }

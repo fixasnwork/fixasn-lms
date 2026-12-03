@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
 import type { Tryout } from '@/lib/types';
+import { resolvePassingGrade } from '@/lib/passingGrade';
 
 function parseId(value: string): number | null {
   const id = Number(value);
@@ -18,6 +19,7 @@ function mapTryout(t: {
   sortOrder: number;
   durationMin: number;
   type?: string; positionId?: number | null; position?: {name: string} | null;
+  passingGrade?: unknown;
   startDate: Date | null;
   endDate: Date | null;
   createdAt: Date;
@@ -27,6 +29,7 @@ function mapTryout(t: {
   return {
     id: t.id,
     name: t.name,
+    passingGrade: resolvePassingGrade(t.type, t.passingGrade),
     type: t.type === 'SKB' ? 'SKB' : 'SKD', positionId: t.positionId, positionName: t.position?.name ?? null,
     isTrial: t.isTrial,
     sortOrder: t.sortOrder,

@@ -133,6 +133,7 @@ model Tryout {
   id        Int      @id @default(autoincrement())
   name      String   @db.Text
   type      String   @default("SKD") @db.Text
+  passingGrade Json?
   positionId Int?
   position   Position? @relation(fields: [positionId], references: [id], onDelete: Restrict)
   isTrial   Boolean  @default(false)

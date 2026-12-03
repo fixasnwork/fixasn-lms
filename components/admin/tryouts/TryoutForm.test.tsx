@@ -22,6 +22,31 @@ const tryout: Tryout = { id: 7, name: 'Latihan SKB', type: 'SKB', positionId: 2,
 describe('TryoutForm', () => {
   beforeEach(() => { vi.clearAllMocks(); state.failed = false; });
 
+  it('prefills old SKD definitions, saves custom thresholds, and restores the official preset', () => {
+    render(<TryoutForm tryout={{ ...tryout, type: 'SKD', positionId: null }} onClose={vi.fn()} />);
+    expect(screen.getByLabelText('PG TWK (poin)')).toHaveValue(65);
+    expect(screen.getByLabelText('PG TIU (poin)')).toHaveValue(80);
+    expect(screen.getByLabelText('PG TKP (poin)')).toHaveValue(166);
+    fireEvent.change(screen.getByLabelText('PG TWK (poin)'), { target: { value: '13' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ passingGrade: { type: 'SKD', preset: 'custom', twk: 13, tiu: 80, tkp: 166 } }), expect.any(Object));
+    fireEvent.click(screen.getByRole('button', { name: 'Gunakan Default CPNS' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ passingGrade: { type: 'SKD', preset: 'cpns-2026', twk: 65, tiu: 80, tkp: 166 } }), expect.any(Object));
+  });
+
+  it('keeps the SKB target opt-in and can explicitly disable an existing target', () => {
+    render(<TryoutForm tryout={tryout} onClose={vi.fn()} />);
+    expect(screen.getByLabelText('Aktifkan target skor')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('Aktifkan target skor'));
+    fireEvent.change(screen.getByLabelText('Target SKB (poin)'), { target: { value: '350' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ passingGrade: { type: 'SKB', target: 350 } }), expect.any(Object));
+    fireEvent.click(screen.getByLabelText('Aktifkan target skor'));
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ passingGrade: { type: 'SKB', target: null } }), expect.any(Object));
+  });
+
   it('requires an active SKB position when creating a tryout', async () => {
     const user = userEvent.setup();
     render(<TryoutForm onClose={vi.fn()} />);

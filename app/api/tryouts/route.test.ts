@@ -25,6 +25,7 @@ const mockPrisma = vi.hoisted(() => {
     tryout: {
       findMany: vi.fn().mockResolvedValue([mockTryout]),
       create: vi.fn().mockImplementation(async ({ data }) => ({
+        ...data,
         id: 2,
         name: data.name,
         isTrial: data.isTrial,
@@ -82,6 +83,23 @@ describe('GET /api/tryouts', () => {
 });
 
 describe('POST /api/tryouts', () => {
+  it('persists the official default for new SKD tryouts', async () => {
+    const response = await POST(makePostReq({ name: 'SKD Default' }));
+    expect(response.status).toBe(201);
+    expect((await response.json()).tryout.passingGrade).toEqual({ type: 'SKD', preset: 'cpns-2026', twk: 65, tiu: 80, tkp: 166 });
+  });
+
+  it('rejects invalid policies rather than silently falling back to defaults', async () => {
+    const response = await POST(makePostReq({ name: 'Invalid', passingGrade: { type: 'SKD', preset: 'custom', twk: -1, tiu: 80, tkp: 166 } }));
+    expect(response.status).toBe(400);
+  });
+
+  it('returns an explicitly configured custom policy', async () => {
+    const passingGrade = { type: 'SKD', preset: 'custom', twk: 13, tiu: 16, tkp: 166 };
+    const response = await POST(makePostReq({ name: 'Custom', passingGrade }));
+    expect(response.status).toBe(201);
+    expect((await response.json()).tryout.passingGrade).toEqual(passingGrade);
+  });
   it('returns 400 when name is missing', async () => {
     const response = await POST(makePostReq({}));
     expect(response.status).toBe(400);

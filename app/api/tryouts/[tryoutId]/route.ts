@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { validateTryoutIdentity } from '@/lib/tryoutAdmin';
 import { requireAdmin } from '@/lib/adminAuth';
+import { parsePassingGrade, resolvePassingGrade } from '@/lib/passingGrade';
 
 function parseTryoutId(value: string): number | null {
   const tryoutId = Number(value);
@@ -30,6 +31,7 @@ export async function GET(
     tryout: {
       id: tryout.id,
       name: tryout.name,
+      passingGrade: resolvePassingGrade(tryout.type, tryout.passingGrade),
       type: tryout.type, positionId: tryout.positionId,
       isTrial: tryout.isTrial,
       sortOrder: tryout.sortOrder,
@@ -92,6 +94,8 @@ export async function PUT(
     const positionId = type === 'SKB' ? (body.positionId ?? existing.positionId) : null;
     const identityError = await validateTryoutIdentity(type, positionId, existing.positionId);
     if (identityError) return NextResponse.json({ error: identityError }, { status: 400 });
+    const passingGrade = body.passingGrade === undefined ? resolvePassingGrade(type, existing.passingGrade) : parsePassingGrade(body.passingGrade, type);
+    if (!passingGrade) return NextResponse.json({ error: 'Passing grade atau target skor tidak valid.' }, { status: 400 });
     if (type !== (existing.type ?? 'SKD') && await prisma.tryoutAttempt.count({ where: { tryoutId } })) {
       return NextResponse.json({ error: 'Tipe tryout dengan riwayat peserta tidak dapat diubah.' }, { status: 409 });
     }
@@ -137,6 +141,7 @@ export async function PUT(
         isTrial,
         sortOrder,
         durationMin,
+        passingGrade,
         ...(startDate !== undefined ? { startDate } : {}),
         ...(endDate !== undefined ? { endDate } : {}),
       },
@@ -147,6 +152,7 @@ export async function PUT(
       tryout: {
         id: tryout.id,
         name: tryout.name,
+        passingGrade: resolvePassingGrade(tryout.type, tryout.passingGrade),
       type: tryout.type, positionId: tryout.positionId,
         isTrial: tryout.isTrial,
         sortOrder: tryout.sortOrder,
@@ -197,6 +203,7 @@ export async function PATCH(
       tryout: {
         id: tryout.id,
         name: tryout.name,
+        passingGrade: resolvePassingGrade(tryout.type, tryout.passingGrade),
       type: tryout.type, positionId: tryout.positionId,
         isTrial: tryout.isTrial,
         sortOrder: tryout.sortOrder,

@@ -4,7 +4,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, BatteryCharging, Check, CirclePlay, ClipboardList, Clock3, Flag, LogOut, NotebookPen, RotateCcw, Save, ShieldCheck, VolumeX, Wifi } from "lucide-react";
-import type { Question } from "@/lib/types";
+import type { Question, PassingGrade } from "@/lib/types";
+import { isOfficialSkdScale, passingGradeDescription } from "@/lib/passingGrade";
 import { getScore, formatTime } from "@/lib/scoring";
 import { Button, Card, Modal } from "@/components/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/shadcn/dialog";
@@ -151,6 +152,7 @@ function QuestionGrid({
 
 // ── Main Component ──
 interface TryoutEngineProps {
+  passingGrade?: PassingGrade;
   attemptId?: string;
   questions: Question[];
   durationMin: number;
@@ -177,6 +179,7 @@ interface TryoutEngineProps {
 }
 
 export default function TryoutEngine({
+  passingGrade,
   attemptId,
   questions,
   durationMin,
@@ -445,6 +448,7 @@ export default function TryoutEngine({
             )}
           </div>
 
+          {passingGrade && <div className="mb-5 space-y-2 rounded-xl bg-slate-50 p-3 text-left text-xs leading-relaxed text-slate-600"><p>{passingGradeDescription(passingGrade)}</p>{passingGrade.type === 'SKD' && passingGrade.preset === 'cpns-2026' && !isOfficialSkdScale(questions) && <p>Jumlah soal atau bobot tryout ini belum sesuai preset CPNS. Status passing grade belum dapat ditentukan.</p>}</div>}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
             {preparationTips.map(({ Icon, label, color }) => (
               <div

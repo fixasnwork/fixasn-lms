@@ -32,6 +32,51 @@ beforeEach(() => {
 });
 
 describe('attempt snapshot reads and updates', () => {
+  it('returns the frozen target without reading the current tryout settings', async () => {
+    db.tryoutAttempt.findFirst.mockResolvedValue({ ...attempt(), snapshot: { ...snapshot(), passingGrade: { type: 'SKB', target: 350 } } });
+    const body = await (await GET(request(), context)).json();
+    expect(body.tryout.passingGrade).toEqual({ type: 'SKB', target: 350 });
+    expect(db.tryout.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it('does not apply a newly configured target to an old snapshot without one', async () => {
+    const body = await (await GET(request(), context)).json();
+    expect(body.tryout.passingGrade).toBeUndefined();
+    expect(db.tryout.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it('marks null-snapshot history unavailable instead of inheriting the current target', async () => {
+    const question = snapshot().questions[0];
+    db.tryoutAttempt.findFirst.mockResolvedValue({ ...attempt(), snapshot: null, finishedAt: date });
+    db.tryout.findUniqueOrThrow.mockResolvedValue({
+      id: 1, name: 'Current settings', type: 'SKB', passingGrade: { type: 'SKB', target: 350 },
+      positionId: null, position: null, isTrial: false, sortOrder: 0, durationMin: 60,
+      startDate: null, endDate: null, createdAt: date, updatedAt: date,
+      tryoutQuestions: [{ optionWeights: [], question: { ...question, usages: ['SKB'], topicId: null, topic: null, createdAt: date, updatedAt: date } }],
+    });
+    const body = await (await GET(request(), context)).json();
+    expect(body.tryout.passingGrade).toBeUndefined();
+    expect(body.tryout.passingGradeUnavailable).toBe(true);
+    expect(db.tryoutAttempt.update).not.toHaveBeenCalled();
+  });
+
+  it('exposes linked questions as the historical SKD weight source without inheriting current admin thresholds', async () => {
+    const question = snapshot().questions[0];
+    db.tryoutAttempt.findFirst.mockResolvedValue({ ...attempt(), type: 'SKD', snapshot: null, finishedAt: date, twkScore: 13, tiuScore: 16, tkpScore: 166, totalScore: 195 });
+    db.tryout.findUniqueOrThrow.mockResolvedValue({
+      id: 1, name: 'Current SKD', type: 'SKD', passingGrade: { type: 'SKD', preset: 'custom', twk: 99, tiu: 99, tkp: 200 },
+      positionId: null, position: null, isTrial: false, sortOrder: 0, durationMin: 100,
+      startDate: null, endDate: null, createdAt: date, updatedAt: date,
+      tryoutQuestions: [{ optionWeights: [], question: { ...question, category: 'TWK', usages: ['SKD'], topicId: null, topic: null, createdAt: date, updatedAt: date, options: question.options.map((option, i) => ({ ...option, tkpValue: i === 0 ? 1 : 0 })) } }],
+    });
+    const body = await (await GET(request(), context)).json();
+    expect(body.tryout.passingGrade).toBeUndefined();
+    expect(body.tryout.passingGradeUnavailable).toBeUndefined();
+    expect(body.tryout.passingGradeUsesCurrentQuestions).toBe(true);
+    expect(body.tryout.questions[0].options[0].tkpValue).toBe(1);
+    expect(body.attempt).toMatchObject({ twkScore: 13, tiuScore: 16, tkpScore: 166, totalScore: 195 });
+    expect(db.tryoutAttempt.update).not.toHaveBeenCalled();
+  });
   it('serves frozen questions and topic names alongside answer and flag maps', async () => {
     const response = await GET(request(), context); const body = await response.json();
     expect(body.tryout.questions[0]).toMatchObject({ question: 'Frozen question', topicName: 'Frozen topic' });

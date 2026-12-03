@@ -19,6 +19,13 @@ function source() {
 }
 
 describe('immutable attempt snapshots', () => {
+  it('freezes configured passing grades separately from later admin edits', () => {
+    const original = { ...source(), passingGrade: { type: 'SKD', preset: 'custom', twk: 13, tiu: 16, tkp: 166 } };
+    const snapshot = snapshotJson(makeTryoutSnapshot(original));
+    original.passingGrade.twk = 20;
+    expect(readTryoutSnapshot(snapshot)?.passingGrade).toEqual({ type: 'SKD', preset: 'custom', twk: 13, tiu: 16, tkp: 166 });
+    expect(makeTryoutSnapshot({ ...source(), type: 'SKB' }).passingGrade).toEqual({ type: 'SKB', target: null });
+  });
   it('freezes content, option order, key, topic, images, duration and weights across edits', () => {
     const original = source();
     const snapshot = snapshotJson(makeTryoutSnapshot(original));

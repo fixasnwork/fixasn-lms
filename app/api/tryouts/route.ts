@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getScore } from '@/lib/scoring';
 import { validateTryoutIdentity } from '@/lib/tryoutAdmin';
 import { requireAdmin } from '@/lib/adminAuth';
+import { parsePassingGrade, resolvePassingGrade } from '@/lib/passingGrade';
 import { DEFAULT_PACKAGE_BANKS } from '@/data/questions';
 import type { Question, QuestionOption, Tryout } from '@/lib/types';
 
@@ -72,6 +73,7 @@ function mapTryoutLight(t: {
   sortOrder: number;
   durationMin: number;
   type?: string;
+  passingGrade?: unknown;
   positionId?: number | null;
   position?: { name: string } | null;
   startDate: Date | null;
@@ -84,6 +86,7 @@ function mapTryoutLight(t: {
   return {
     id: t.id,
     name: t.name,
+    passingGrade: resolvePassingGrade(t.type, t.passingGrade),
     type: t.type === 'SKB' ? 'SKB' : 'SKD', positionId: t.positionId, positionName: t.position?.name ?? null,
     isTrial: t.isTrial,
     sortOrder: t.sortOrder,
@@ -105,6 +108,7 @@ function mapTryoutFull(t: {
   sortOrder: number;
   durationMin: number;
   type?: string;
+  passingGrade?: unknown;
   positionId?: number | null;
   position?: { name: string } | null;
   startDate: Date | null;
@@ -147,6 +151,7 @@ function mapTryoutFull(t: {
   return {
     id: t.id,
     name: t.name,
+    passingGrade: resolvePassingGrade(t.type, t.passingGrade),
     type: t.type === 'SKB' ? 'SKB' : 'SKD', positionId: t.positionId, positionName: t.position?.name ?? null,
     isTrial: t.isTrial,
     sortOrder: t.sortOrder,
@@ -192,6 +197,7 @@ async function seedFromDefaults(): Promise<boolean> {
         } else {
           const created = await prisma.tryout.create({
             data: {
+              passingGrade: resolvePassingGrade('SKD', null),
               name: t.name,
               isTrial: t.isTrial,
               sortOrder: t.sortOrder,
@@ -488,8 +494,10 @@ export async function POST(request: NextRequest) {
     const positionId = type === 'SKB' ? body.positionId : null;
     const identityError = await validateTryoutIdentity(type, positionId);
     if (identityError) return NextResponse.json({ error: identityError }, { status: 400 });
+    const passingGrade = body.passingGrade === undefined ? resolvePassingGrade(type, null) : parsePassingGrade(body.passingGrade, type);
+    if (!passingGrade) return NextResponse.json({ error: 'Passing grade atau target skor tidak valid.' }, { status: 400 });
     const tryout = await prisma.tryout.create({
-      data: { name, type, positionId, isTrial, sortOrder, durationMin, startDate, endDate },
+      data: { name, type, positionId, isTrial, sortOrder, durationMin, startDate, endDate, passingGrade },
     });
 
     return NextResponse.json(
@@ -498,6 +506,7 @@ export async function POST(request: NextRequest) {
         tryout: {
           id: tryout.id,
           name: tryout.name,
+          passingGrade: resolvePassingGrade(tryout.type, tryout.passingGrade),
           type: tryout.type, positionId: tryout.positionId,
           isTrial: tryout.isTrial,
           sortOrder: tryout.sortOrder,

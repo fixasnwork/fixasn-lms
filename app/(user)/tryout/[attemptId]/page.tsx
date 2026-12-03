@@ -11,10 +11,13 @@ import TryoutReviewMode from "@/components/tryout/TryoutReviewMode";
 
 export default function TryoutAttemptPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ attemptId: string }>;
+	searchParams: Promise<{ topic?: string | string[] }>;
 }) {
 	const { attemptId } = use(params);
+	const { topic } = use(searchParams);
 	const router = useRouter();
 
 	const { data, isFetching, error } = useAttempt(attemptId);
@@ -74,6 +77,8 @@ export default function TryoutAttemptPage({
 	if (isCompleted && !finishingHere) {
 		return (
 			<TryoutReviewMode
+				topicFilter={typeof topic === "string" ? topic : undefined}
+				reportHref={`/tryout/${attemptId}/raport`}
 				questions={tryout.questions}
 				answers={attempt.answers}
 				name={tryout.name}
@@ -108,6 +113,7 @@ export default function TryoutAttemptPage({
 	// In-progress: show tryout engine
 	return (
 		<TryoutEngine
+			passingGrade={tryout.passingGrade}
 			attemptId={attemptId}
 			questions={tryout.questions}
 			durationMin={tryout.durationMin || (tryout.isTrial ? 15 : 100)}

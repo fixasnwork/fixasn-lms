@@ -37,14 +37,16 @@ interface Props {
   scores: { twk: number; tiu: number; tkp: number; total?: number };
   raguRaguFlags: Record<number, boolean>;
   index: number;
+  visibleIndices?: number[];
   onSelect: (index: number) => void;
   onBack?: () => void;
   onRetry?: () => void;
 }
 
-function ReviewGrid({ questions, answers, raguRaguFlags, index, onSelect }: Props) {
+function ReviewGrid({ questions, answers, raguRaguFlags, index, onSelect, visibleIndices }: Props) {
   const counts = { correct: 0, wrong: 0, empty: 0, tkp: 0 };
-  questions.forEach((question, i) => counts[questionStatus(question, answers[i])]++);
+  const visible = visibleIndices ?? questions.map((_, i) => i);
+  visible.forEach((i) => counts[questionStatus(questions[i], answers[i])]++);
   return (
     <>
       <dl className="grid shrink-0 grid-cols-3 gap-2" aria-label="Ringkasan jawaban">
@@ -58,7 +60,7 @@ function ReviewGrid({ questions, answers, raguRaguFlags, index, onSelect }: Prop
       {!questions.some((q) => q.category === "SKB") && <p className="mt-2 shrink-0 text-[11px] leading-relaxed text-slate-500">Benar dan salah untuk TWK &amp; TIU. TKP menggunakan bobot poin.</p>}
       <div className="mt-4 min-h-0 overflow-y-auto overscroll-contain p-0.5" style={{ scrollbarWidth: "thin" }}>
         {categories.map((category) => {
-          const indices = questions.flatMap((q, i) => q.category === category ? [i] : []);
+          const indices = visible.filter((i) => questions[i].category === category);
           if (!indices.length) return null;
           return (
             <div key={category} className="mb-4">
@@ -85,12 +87,14 @@ function ReviewGrid({ questions, answers, raguRaguFlags, index, onSelect }: Prop
 
 export default function ReviewQuestionPlayer(props: Props) {
   const { questions, answers, name, scores, raguRaguFlags, index, onSelect, onBack, onRetry } = props;
+  const visible = props.visibleIndices ?? questions.map((_, i) => i);
+  const position = visible.indexOf(index);
   const [mobileOpen, setMobileOpen] = useState(false);
   const headerRef = useRef<HTMLDivElement>(null);
   const questionRef = useRef<HTMLElement>(null);
   const q = questions[index];
   const select = (next: number) => {
-    if (next < 0 || next >= questions.length) return;
+    if (!visible.includes(next)) return;
     onSelect(next);
     setMobileOpen(false);
     if (questionRef.current && headerRef.current && questionRef.current.getBoundingClientRect().top < headerRef.current.getBoundingClientRect().bottom) {
@@ -104,7 +108,7 @@ export default function ReviewQuestionPlayer(props: Props) {
   const answer = answers[index];
   const status = questionStatus(q, answer);
   const maxTkp = Math.max(0, ...q.options.map((option) => option.tkpValue ?? 0));
-  const flaggedCount = questions.filter((_, i) => raguRaguFlags[i]).length;
+  const flaggedCount = visible.filter((i) => raguRaguFlags[i]).length;
 
   return (
     <div data-tryout-player="" data-tryout-review="" className="mx-auto grid w-full max-w-[1440px] min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -172,9 +176,9 @@ export default function ReviewQuestionPlayer(props: Props) {
             </> : <p className="mt-2 text-sm text-slate-500">Pembahasan belum tersedia untuk soal ini.</p>}
           </section>
           <nav aria-label="Navigasi pembahasan" className="mt-5 flex items-center justify-between gap-2">
-            <button type="button" className={`${action} bg-slate-100 text-slate-700 hover:bg-slate-200`} onClick={() => select(index - 1)} disabled={index === 0}><ArrowLeft aria-hidden="true" className="size-4" />Sebelumnya</button>
-            <span className="text-xs tabular-nums text-slate-400">{index + 1} / {questions.length}</span>
-            <button type="button" className={`${action} bg-brand text-white hover:bg-brand-dark`} onClick={() => select(index + 1)} disabled={index === questions.length - 1}>Selanjutnya<ArrowRight aria-hidden="true" className="size-4" /></button>
+            <button type="button" className={`${action} bg-slate-100 text-slate-700 hover:bg-slate-200`} onClick={() => select(visible[position - 1])} disabled={position <= 0}><ArrowLeft aria-hidden="true" className="size-4" />Sebelumnya</button>
+            <span className="text-xs tabular-nums text-slate-400">{position + 1} / {visible.length}</span>
+            <button type="button" className={`${action} bg-brand text-white hover:bg-brand-dark`} onClick={() => select(visible[position + 1])} disabled={position === visible.length - 1}>Selanjutnya<ArrowRight aria-hidden="true" className="size-4" /></button>
           </nav>
         </section>
       </div>
@@ -185,7 +189,7 @@ export default function ReviewQuestionPlayer(props: Props) {
           <ReviewGrid {...gridProps} />
         </section>
         <div className="shrink-0 rounded-2xl bg-white p-3">
-          <p data-testid="ragu-ragu-summary" className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"><Flag aria-hidden="true" className="size-4 shrink-0" />{flaggedCount} dari {questions.length} soal ditandai Ragu-ragu</p>
+          <p data-testid="ragu-ragu-summary" className="mb-3 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"><Flag aria-hidden="true" className="size-4 shrink-0" />{flaggedCount} dari {visible.length} soal ditandai Ragu-ragu</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
             {onBack && <button type="button" onClick={onBack} className={`${action} bg-slate-100 text-slate-700 hover:bg-slate-200`}><ArrowLeft aria-hidden="true" className="size-4" />Kembali ke Daftar Tryout</button>}
             {onRetry && <button type="button" onClick={onRetry} className={`${action} bg-brand text-white hover:bg-brand-dark`}><RotateCcw aria-hidden="true" className="size-4" />Ulangi Tryout</button>}

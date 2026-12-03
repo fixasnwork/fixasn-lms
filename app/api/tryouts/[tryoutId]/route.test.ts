@@ -62,6 +62,18 @@ describe('GET /api/tryouts/[tryoutId]', () => {
 });
 
 describe('PUT /api/tryouts/[tryoutId]', () => {
+  it('validates and persists explicit custom thresholds', async () => {
+    const passingGrade = { type: 'SKD', preset: 'custom', twk: 13, tiu: 16, tkp: 166 };
+    const req = { json: async () => ({ passingGrade }) } as unknown as NextRequest;
+    expect((await PUT(req, makeParams('1'))).status).toBe(200);
+    expect(mockPrisma.tryout.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ passingGrade }) }));
+  });
+
+  it('rejects a modified threshold falsely labelled as the official preset', async () => {
+    const req = { json: async () => ({ passingGrade: { type: 'SKD', preset: 'cpns-2026', twk: 1, tiu: 80, tkp: 166 } }) } as unknown as NextRequest;
+    expect((await PUT(req, makeParams('1'))).status).toBe(400);
+    expect(mockPrisma.tryout.update).not.toHaveBeenCalled();
+  });
   it('returns 400 for invalid tryoutId', async () => {
     const req = { json: async () => ({ name: 'Test' }) } as unknown as NextRequest;
     const response = await PUT(req, makeParams('abc'));

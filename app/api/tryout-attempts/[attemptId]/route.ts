@@ -15,7 +15,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   });
   if (!attempt) return NextResponse.json({ error: 'Attempt not found' }, { status: 404 });
   if (!(await hasTryoutAccess(authResult.session.user.email, attempt.tryoutId))) return NextResponse.json({ error: 'Masa akses paket berakhir atau belum aktif.' }, { status: 403 });
-  const version = readTryoutSnapshot(attempt.snapshot) ?? makeTryoutSnapshot(await prisma.tryout.findUniqueOrThrow({ where: { id: attempt.tryoutId }, include: snapshotInclude }));
+  const frozen = readTryoutSnapshot(attempt.snapshot);
+  const version = frozen ?? makeTryoutSnapshot(await prisma.tryout.findUniqueOrThrow({ where: { id: attempt.tryoutId }, include: snapshotInclude }));
+  // A legacy attempt must never inherit a target edited after it was started.
+  if (!frozen) {
+    delete version.passingGrade;
+    if (attempt.type === 'SKB') version.passingGradeUnavailable = true;
+    else version.passingGradeUsesCurrentQuestions = true;
+  }
   const answers = Object.fromEntries(attempt.answers.map((answer) => [answer.questionIndex, answer.selectedOption]));
   const raguRagu = Object.fromEntries(attempt.answers.map((answer) => [answer.questionIndex, answer.raguRagu]));
   return NextResponse.json({ attempt: {

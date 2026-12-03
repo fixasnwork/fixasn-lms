@@ -80,10 +80,19 @@ export interface QuestionInput {
 }
 
 // ── Tryouts & M2M ─────────────────────────────
+export type PassingGrade =
+  | { type: "SKD"; preset: "cpns-2026" | "custom"; twk: number; tiu: number; tkp: number }
+  | { type: "SKB"; target: number | null };
+
 export interface Tryout {
   id: number;
   name: string;
   type?: TryoutType;
+  passingGrade?: PassingGrade;
+  /** Legacy attempts without a frozen question version cannot be assessed safely. */
+  passingGradeUnavailable?: boolean;
+  /** Legacy report uses currently linked questions because no snapshot was recorded. */
+  passingGradeUsesCurrentQuestions?: boolean;
   positionId?: number | null;
   positionName?: string | null;
   isTrial: boolean;
