@@ -13,7 +13,7 @@ import { Sidebar, SidebarHeader, SidebarContent, SidebarFooter, SidebarGroup, Si
 
 const navItems = [
   { id: "home", icon: LayoutDashboard, label: "Dashboard" },
-  { id: "tryout", icon: ClipboardList, label: "Tryout SKD" },
+  { id: "tryout", icon: ClipboardList, label: "Tryout" },
   { id: "buy", icon: ShoppingBag, label: "Beli Paket" },
   { id: "video", icon: PlaySquare, label: "Video Belajar" },
   { id: "ranking", icon: Trophy, label: "Ranking" },

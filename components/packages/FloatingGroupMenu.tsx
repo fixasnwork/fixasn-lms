@@ -1,14 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { ChevronUp, RefreshCw, UsersRound } from 'lucide-react';
+import { ChevronLeft, ChevronUp, Minus, RefreshCw, UsersRound } from 'lucide-react';
 import { Button } from '@/components/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu';
 import { useUserPackageGroups } from '@/hooks/usePackageGroups';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/shadcn/sheet';
 import GroupSocialIcon from './GroupSocialIcon';
+
+const minimizedStorageKey = 'package-group-menu-minimized';
 
 export default function FloatingGroupMenu() {
   const pathname = usePathname();
@@ -19,18 +21,40 @@ export default function FloatingGroupMenu() {
 function DelayedGroupMenu() {
   const isMobile = useIsMobile();
   const [visible, setVisible] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 3000);
+    const timer = setTimeout(() => {
+      try { setMinimized(sessionStorage.getItem(minimizedStorageKey) === '1'); } catch { /* Storage may be unavailable in private browsing. */ }
+      setVisible(true);
+    }, 3000);
     return () => clearTimeout(timer);
   }, []);
-  return visible ? <GroupMenuContent key={isMobile ? 'mobile' : 'desktop'} isMobile={isMobile} /> : null;
+  function changeMinimized(value: boolean) {
+    setMinimized(value);
+    try { sessionStorage.setItem(minimizedStorageKey, value ? '1' : '0'); } catch { /* Keep the control usable without storage. */ }
+  }
+  return visible ? <GroupMenuContent key={isMobile ? 'mobile' : 'desktop'} isMobile={isMobile} minimized={minimized} onMinimizedChange={changeMinimized} /> : null;
 }
 
-function GroupMenuContent({ isMobile }: { isMobile: boolean }) {
+function GroupMenuContent({ isMobile, minimized, onMinimizedChange }: { isMobile: boolean; minimized: boolean; onMinimizedChange: (value: boolean) => void }) {
   const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const moveFocus = useRef(false);
   const query = useUserPackageGroups(open);
-  const floatingClassName = 'fixed right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+6rem)] z-30 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 sm:right-7 md:bottom-7';
-  if (isMobile) return <div className={floatingClassName}>
+  useEffect(() => {
+    if (moveFocus.current) { container.current?.querySelector('button')?.focus(); moveFocus.current = false; }
+  }, [minimized]);
+  function changeMinimized(value: boolean) {
+    setOpen(false);
+    moveFocus.current = true;
+    onMinimizedChange(value);
+  }
+  const floatingClassName = 'fixed right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+6rem)] z-30 flex items-center gap-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 sm:right-7 md:bottom-7';
+  const minimizeButton = <Button size="icon" variant="secondary" aria-label="Minimalkan tombol grup" title="Minimalkan" onClick={() => changeMinimized(true)} className="size-11 rounded-full bg-white text-brand hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><Minus aria-hidden="true" className="size-4" /></Button>;
+  if (minimized && !isMobile) return <div ref={container} className={floatingClassName}>
+    <Button size="icon" aria-label="Tampilkan tombol grup" title="Tampilkan grup" onClick={() => changeMinimized(false)} className="size-11 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"><ChevronLeft aria-hidden="true" className="size-5" /></Button>
+  </div>;
+  if (isMobile) return <div ref={container} className={floatingClassName}>
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger render={<Button size="icon" className="size-12 rounded-full bg-primary text-primary-foreground hover:bg-primary/90" />} aria-label="Gabung Grup"><UsersRound aria-hidden="true" className="size-6" /></SheetTrigger>
       <SheetContent side="bottom" overlayClassName="bg-black/40 supports-backdrop-filter:backdrop-blur-none" className="max-h-[80dvh] gap-0 overflow-hidden rounded-t-2xl border-0 bg-primary text-primary-foreground shadow-none [&_[data-slot=sheet-close]]:text-primary-foreground [&_[data-slot=sheet-close]:hover]:bg-primary-foreground/15">
@@ -45,7 +69,7 @@ function GroupMenuContent({ isMobile }: { isMobile: boolean }) {
       </SheetContent>
     </Sheet>
   </div>;
-  return <div className={floatingClassName}>
+  return <div ref={container} className={floatingClassName}>
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger render={<Button className="h-16 gap-3 rounded-full bg-primary px-5 text-primary-foreground hover:bg-primary/90" />} aria-label="Gabung Grup">
         <span className="flex items-center gap-1"><GroupSocialIcon network="whatsapp" size={40} /><GroupSocialIcon network="telegram" size={40} /></span>
@@ -60,5 +84,6 @@ function GroupMenuContent({ isMobile }: { isMobile: boolean }) {
         </DropdownMenuGroup>) : <DropdownMenuItem disabled className="px-3 py-4 whitespace-normal">Belum ada grup peserta. Grup muncul setelah akses paket aktif dan link grup tersedia.</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
+    {minimizeButton}
   </div>;
 }

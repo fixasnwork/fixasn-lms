@@ -6,6 +6,8 @@ import { Download, LoaderCircle, Share2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/shadcn/dialog';
 import { useLogoConfig, type AttemptWithTryout } from '@/hooks/useTryoutQueries';
 import { buildReportShareData, reportShareWebsite, REPORT_SHARE_FORMATS, type ReportShareData, type ReportShareFormat } from '@/lib/reportShare';
+import animatedBorder from '@/components/packages/PackageCard.module.css';
+import styles from './ReportShareDialog.module.css';
 
 const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -94,7 +96,7 @@ function ReportShareContent({ attempt, tryout }: AttemptWithTryout) {
 export default function ReportShareDialog(props: AttemptWithTryout) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger className={`${action} bg-brand/5 text-brand hover:bg-brand/10`}><Share2 aria-hidden="true" className="size-4" />Bagikan Hasil</DialogTrigger>
+    <DialogTrigger className={`${action} ${animatedBorder.trialCard} ${styles.shareTrigger} bg-brand/5 text-brand hover:bg-brand/10`}><Share2 aria-hidden="true" className="size-4" />Bagikan Hasil</DialogTrigger>
     {open && <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto rounded-2xl border-0 bg-white shadow-none ring-0 sm:max-w-md" overlayClassName="bg-black/40 supports-backdrop-filter:backdrop-blur-none">
       <DialogHeader className="pr-8"><DialogTitle>Bagikan hasil tryout</DialogTitle><DialogDescription>Rayakan progresmu dan ajak teman ikut latihan. Gambar berisi ringkasan hasil, tanpa nama atau email.</DialogDescription></DialogHeader>
       <ReportShareContent {...props} />

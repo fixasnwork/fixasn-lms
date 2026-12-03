@@ -6,7 +6,7 @@
 
 /* ── Brand Color CSS Variables ──────────────────────────────────── */
 :root {
-  --brand-primary: #90CAF9;
+  --brand-primary: #1B3A6B;
   --brand-secondary: #2563EB;
   --brand-dark: #0C1E45;
   --background: #f9fafb;
@@ -45,7 +45,7 @@
 
 /* ── Tailwind v4 Theme Integration ──────────────────────────────── */
 @theme inline {
-  --color-brand: var(--brand-primary, #90CAF9);
+  --color-brand: var(--brand-primary, #1B3A6B);
   --color-brand-secondary: var(--brand-secondary, #2563EB);
   --color-brand-dark: var(--brand-dark, #0C1E45);
   --font-heading: var(--font-sans);

@@ -1,0 +1,20 @@
+.shareTrigger {
+  --share-border-soft: color-mix(in srgb, var(--brand-primary) 30%, white);
+  --share-border-bright: color-mix(in srgb, var(--brand-primary) 70%, white);
+}
+
+.shareTrigger.shareTrigger::after {
+  background: linear-gradient(135deg, var(--share-border-soft), var(--brand-primary));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shareTrigger.shareTrigger::after {
+    background: conic-gradient(
+      from var(--trial-border-angle),
+      transparent 0deg 260deg,
+      var(--share-border-soft) 290deg,
+      var(--share-border-bright) 325deg,
+      var(--brand-primary) 360deg
+    );
+  }
+}

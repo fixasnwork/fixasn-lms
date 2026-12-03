@@ -14,6 +14,7 @@ vi.mock('@/hooks/usePackageGroups', () => ({ useUserPackageGroups: (enabled: boo
 
 beforeEach(() => {
   vi.useFakeTimers();
+  sessionStorage.clear();
   vi.clearAllMocks(); state.failed = false; state.pathname = '/dashboard'; state.mobile = false;
   state.groups = [
     { id: 1, name: 'Paket SKD', telegramGroupUrl: 'https://t.me/+skd', whatsappGroupUrl: 'https://chat.whatsapp.com/SKD' },
@@ -30,6 +31,42 @@ function renderMenu() {
 }
 
 describe('floating group menu', () => {
+  it('can minimize and restore the floating control on desktop', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderMenu();
+    await user.click(screen.getByRole('button', { name: 'Minimalkan tombol grup' }));
+    const restore = screen.getByRole('button', { name: 'Tampilkan tombol grup' });
+    expect(restore).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Gabung Grup' })).toBeNull();
+    expect(state.hook).toHaveBeenLastCalledWith(false);
+    await user.click(restore);
+    expect(screen.getByRole('button', { name: 'Gabung Grup' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Tampilkan tombol grup' })).toBeNull();
+  });
+
+  it('always shows the mobile group icon without minimize controls, even after minimizing on desktop', () => {
+    sessionStorage.setItem('package-group-menu-minimized', '1');
+    state.mobile = true;
+    const { rerender } = renderMenu();
+    expect(screen.getByRole('button', { name: 'Gabung Grup' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Minimalkan tombol grup' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tampilkan tombol grup' })).toBeNull();
+    state.mobile = false;
+    rerender(<FloatingGroupMenu />);
+    expect(screen.getByRole('button', { name: 'Tampilkan tombol grup' })).toBeInTheDocument();
+  });
+
+  it('remembers the minimized state between pages in the same tab', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { rerender } = renderMenu();
+    await user.click(screen.getByRole('button', { name: 'Minimalkan tombol grup' }));
+    state.pathname = '/profile';
+    rerender(<FloatingGroupMenu />);
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByRole('button', { name: 'Tampilkan tombol grup' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gabung Grup' })).toBeNull();
+    expect(state.hook).toHaveBeenLastCalledWith(false);
+  });
   it('uses an icon-only trigger and a bottom sheet with group links on mobile', async () => {
     state.mobile = true;
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

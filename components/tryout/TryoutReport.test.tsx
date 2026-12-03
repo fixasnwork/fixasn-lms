@@ -97,7 +97,7 @@ describe("TryoutReport", () => {
     render(<TryoutReport {...data()} />);
     expect(screen.getByRole("heading", { name: "Pelajari kembali Analogi" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Pelajari kembali Numerik" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Lihat pembahasan TIU Analogi" })).toHaveAttribute("href", "/tryout/attempt-1?topic=TIU%3Aid-1");
+    expect(screen.getByRole("link", { name: "Lihat soal TIU Analogi" })).toHaveAttribute("href", "/tryout/attempt-1?topic=TIU%3Aid-1");
     expect(screen.getByText("5 m 0 dtk")).toBeInTheDocument();
   });
 

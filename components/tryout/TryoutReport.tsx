@@ -78,6 +78,7 @@ export default function TryoutReport({ attempt, tryout }: AttemptWithTryout) {
   const date = attempt.finishedAt ? new Date(attempt.finishedAt).toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }) : "";
 
   return <div className="mx-auto w-full max-w-6xl space-y-5 pb-6">
+    <Link href="/tryout" className={`${action} bg-white text-slate-700 hover:bg-slate-100`}><ArrowLeft aria-hidden="true" className="size-4" />Daftar tryout</Link>
     <header className={`${surface} flex flex-wrap items-center justify-between gap-4`}>
       <div className="min-w-0">
         <p className="text-xs font-semibold text-brand-secondary">Raport tryout · {tryout.type ?? "SKD"}</p>
@@ -86,7 +87,6 @@ export default function TryoutReport({ attempt, tryout }: AttemptWithTryout) {
       </div>
       <div className="flex flex-wrap gap-2">
         <ReportShareDialog attempt={attempt} tryout={tryout} />
-        <Link href="/tryout" className={`${action} bg-slate-100 text-slate-700 hover:bg-slate-200`}><ArrowLeft aria-hidden="true" className="size-4" />Daftar tryout</Link>
         <Link href={base} className={`${action} bg-brand text-white hover:bg-brand-dark`}><BookOpen aria-hidden="true" className="size-4" />Pembahasan</Link>
       </div>
     </header>
@@ -157,7 +157,7 @@ export default function TryoutReport({ attempt, tryout }: AttemptWithTryout) {
                 <div className="grid items-center gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)_9rem_10rem] lg:gap-4">
                   <div className="min-w-0"><h4 className="wrap-break-word text-sm font-semibold text-slate-900">{entry.name}</h4><p className="mt-1 text-xs text-slate-500">{entry.indices.length} soal · {entry.answered} terjawab · {entry.empty} kosong</p></div>
                   <Capaian entry={entry} /><div><Status entry={entry} /></div>
-                  <Link href={reviewHref(entry)} className={`${action} bg-brand/5 text-brand hover:bg-brand/10`} aria-label={`Lihat pembahasan ${entry.category} ${entry.name}`}>Pembahasan<ArrowRight aria-hidden="true" className="size-4 shrink-0" /></Link>
+                  <Link href={reviewHref(entry)} className={`${action} bg-brand/5 text-brand hover:bg-brand/10`} aria-label={`Lihat soal ${entry.category} ${entry.name}`}>Lihat Soal<ArrowRight aria-hidden="true" className="size-4 shrink-0" /></Link>
                 </div>
                 {entry.indices.length < 5 && <p className="mt-3 text-xs leading-relaxed text-slate-500">Sampel terbatas; capaian ini belum cukup untuk menyimpulkan penguasaan topik.</p>}
                 {entry.unscored > 0 && <p className="mt-3 text-xs leading-relaxed text-slate-500">{entry.unscored} soal belum memiliki poin maksimal yang dapat dianalisis.</p>}
