@@ -5,6 +5,7 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import prisma from '@/lib/prisma';
 import { makeQueryClient } from '@/lib/queryClient';
 import AdminSidebar from '@/components/layouts/AdminSidebar';
+import { resolveBrandPrimary } from '@/lib/brand';
 
 export const dynamic = "force-dynamic";
 
@@ -60,14 +61,15 @@ export default async function AdminLayout({
       queryKey: ['logo-config'],
       queryFn: async () => {
         const entries = await prisma.logoConfigEntry.findMany();
-        return Object.fromEntries(entries.map(e => [e.configKey, e.configValue]));
+        const config = Object.fromEntries(entries.map(e => [e.configKey, e.configValue]));
+        return { ...config, themePrimary: resolveBrandPrimary(config.themePrimary) };
       },
     }),
   ]);
 
   // Read brand colors from prefetched data for server-side CSS var injection
   const logoConfigData = queryClient.getQueryData(['logo-config']) as Record<string, string | null> | undefined;
-  const brandPrimary = logoConfigData?.themePrimary || '#2D9CDB';
+  const brandPrimary = resolveBrandPrimary(logoConfigData?.themePrimary);
   const brandSecondary = logoConfigData?.themeSecondary || '#2563EB';
   const brandDark = logoConfigData?.themeDark || '#0C1E45';
 

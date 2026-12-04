@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { resolveBrandName } from '@/lib/brand';
+import { resolveBrandName, resolveBrandPrimary } from '@/lib/brand';
 import type { AttemptAnswer, Payment, Tryout, Package, BankAccount, LogoConfig, Question, PassingGrade } from '@/lib/types';
 import type { PackageContentSummary } from '@/lib/packageContent';
 
@@ -395,7 +395,7 @@ const DEFAULT_LOGO_CONFIG: LogoConfig = {
   testimonial3Name: '',
   testimonial3Role: '',
   testimonial3Text: '',
-  themePrimary: '#1B3A6B',
+  themePrimary: '#2D9CDB',
   themeSecondary: '#2563EB',
   themeDark: '#0C1E45',
 };
@@ -407,7 +407,7 @@ export function useLogoConfig() {
       const res = await fetch('/api/logo-config');
       if (!res.ok) throw new Error('Failed to fetch logo config');
       const data = await res.json();
-      return { ...DEFAULT_LOGO_CONFIG, ...data.config, namaApp: resolveBrandName(data.config?.namaApp) } as LogoConfig;
+      return { ...DEFAULT_LOGO_CONFIG, ...data.config, namaApp: resolveBrandName(data.config?.namaApp), themePrimary: resolveBrandPrimary(data.config?.themePrimary) } as LogoConfig;
     },
     staleTime: 10 * 60_000,
   });

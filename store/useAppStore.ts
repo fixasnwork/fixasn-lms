@@ -3,7 +3,7 @@
 // Backend-synced via Supabase API routes
 // ─────────────────────────────────────────────
 import { create } from "zustand";
-import { resolveBrandName } from "@/lib/brand";
+import { resolveBrandName, resolveBrandPrimary } from "@/lib/brand";
 import type {
   Package,
   BankAccount,
@@ -226,7 +226,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const data = await res.json();
       if (data.config) {
         // Merge DB config over defaults so empty DB doesn't wipe hero text/images
-        const merged = { ...defaultLogoConfig, ...data.config, namaApp: resolveBrandName(data.config.namaApp) };
+        const merged = { ...defaultLogoConfig, ...data.config, namaApp: resolveBrandName(data.config.namaApp), themePrimary: resolveBrandPrimary(data.config.themePrimary) };
         set({ logoConfig: merged });
 
         // Inject brand colors as CSS variables for runtime theming
