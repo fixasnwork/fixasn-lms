@@ -9,7 +9,7 @@ interface StatCardProps {
   className?: string;
 }
 
-export default function StatCard({ icon, label, value, color = '#1B3A6B', sub, className = '' }: StatCardProps) {
+export default function StatCard({ icon, label, value, color = 'var(--brand-primary)', sub, className = '' }: StatCardProps) {
   return (
     <Card className={className}>
       <div className="flex items-start justify-between gap-3">

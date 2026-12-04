@@ -67,7 +67,7 @@ export default async function AdminLayout({
 
   // Read brand colors from prefetched data for server-side CSS var injection
   const logoConfigData = queryClient.getQueryData(['logo-config']) as Record<string, string | null> | undefined;
-  const brandPrimary = logoConfigData?.themePrimary || '#1B3A6B';
+  const brandPrimary = logoConfigData?.themePrimary || '#2D9CDB';
   const brandSecondary = logoConfigData?.themeSecondary || '#2563EB';
   const brandDark = logoConfigData?.themeDark || '#0C1E45';
 

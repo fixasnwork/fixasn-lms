@@ -52,7 +52,7 @@ export function buildReportShareData({ attempt, tryout }: AttemptWithTryout, con
   const weakest = [...eligible].filter((topic) => topic.key !== strongest?.key && topic.percentage! < 75).sort((a, b) => a.percentage! - b.percentage!)[0];
   const maximum = tryout.passingGradeUsesCurrentQuestions || report.unscored > 0 ? null : report.maxScore;
   return {
-    brand: { name: brandName, logo: config.customImg || '/logo_only.png', customLogo: !!config.customImg, primary: color(config.themePrimary, '#1B3A6B'), secondary: color(config.themeSecondary, '#2563EB') },
+    brand: { name: brandName, logo: config.customImg || '/logo_only.png', customLogo: !!config.customImg, primary: color(config.themePrimary, '#2D9CDB'), secondary: color(config.themeSecondary, '#2563EB') },
     title: tryout.name,
     type: isSkb ? 'SKB' : 'SKD',
     date: new Date(attempt.finishedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }),

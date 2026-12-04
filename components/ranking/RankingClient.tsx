@@ -357,7 +357,7 @@ export function RankingRow({
 			) : (
 				<div
 					className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-black text-white flex-shrink-0"
-					style={{ background: "linear-gradient(135deg,#1B3A6B,#2563EB)" }}
+					style={{ background: "linear-gradient(135deg,var(--brand-primary),var(--brand-secondary))" }}
 				>
 					{entry.initials}
 				</div>
