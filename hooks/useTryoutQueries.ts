@@ -511,6 +511,12 @@ export function useDeletePackage() {
       queryClient.invalidateQueries({ queryKey: ['admin-package-contents'] });
       queryClient.invalidateQueries({ queryKey: ['package-groups'] });
       queryClient.invalidateQueries({ queryKey: ['tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['package-tryouts'] });
+      queryClient.invalidateQueries({ queryKey: ['attempt'] });
+      queryClient.invalidateQueries({ queryKey: ['attempt-history'] });
+      queryClient.invalidateQueries({ queryKey: ['user-videos'] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-history'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] });
     },
   });
 }

@@ -43,6 +43,8 @@ export default function AdminQuestionsClient() {
   const refreshing = query.isFetching || search.trim() !== filters.search;
   const data = query.data;
   const total = data?.total ?? 0;
+  const activeRemoveTryouts = remove?.linkedTryouts.filter((tryout) => !tryout.deletedAt) ?? [];
+  const removeUsed = activeRemoveTryouts.length > 0;
   const pages = Math.max(1, Math.ceil(total / (data?.pageSize ?? 20)), filters.page);
   const filtered = !!search.trim() || Object.entries(filters).some(([key, value]) => !['page', 'search'].includes(key) && value !== 'all');
   const filterTopics = (topics.data ?? []).filter((topic) => topic.category === 'SKB' || filters.usage === 'SKB' || filters.category === 'all' || topic.category === filters.category);
@@ -80,7 +82,30 @@ export default function AdminQuestionsClient() {
     {topicsOpen && <QuestionTopicManager onClose={() => setTopicsOpen(false)} />}
     {positionsOpen && <PositionManager onClose={() => setPositionsOpen(false)} />}
     {editor && <QuestionForm question={editor.question} defaultType={filters.usage === 'SKB' ? 'SKB' : 'SKD'} duplicate={editor.duplicate} pending={mutations.save.isPending} error={mutations.save.error?.message} onClose={() => setEditor(null)} onSave={(input) => mutations.save.mutate({ id: editor.duplicate ? undefined : editor.question?.id, input }, { onSuccess: () => { setEditor(null); if (editor.duplicate || !editor.question) resetFilters(); toast.success(editor.duplicate ? 'Duplikat soal berhasil disimpan' : 'Soal berhasil disimpan'); } })} />}
-    {usage && <Dialog open onOpenChange={(open) => { if (!open) setUsage(null); }}><DialogContent overlayClassName={overlay} className="max-h-[85dvh] overflow-y-auto rounded-2xl ring-0"><DialogHeader><DialogTitle>Pemakaian Soal #{usage.id}</DialogTitle><DialogDescription>Perubahan konten soal berlaku pada semua tryout ini. Bobot masing-masing tryout tetap dipertahankan. Lepaskan soal di tab Soal setiap tryout sebelum menghapusnya dari bank.</DialogDescription></DialogHeader><ul className="space-y-2">{usage.linkedTryouts.map((tryout) => <li key={tryout.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><div className="min-w-0"><p className="text-sm font-medium break-words">{tryout.name}</p><p className="mt-1 text-xs text-slate-500">{tryout.type}{tryout.deletedAt ? ' · Tryout sudah dihapus' : ''}</p></div>{!tryout.deletedAt && <Link href={`/admin/tryouts/${tryout.id}/edit?tab=soal`} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Buka tryout ${tryout.name}`}>Buka<ExternalLink aria-hidden="true" className="size-4" /></Link>}</li>)}</ul></DialogContent></Dialog>}
-    {remove && <Dialog open onOpenChange={(open) => { if (!open && !mutations.remove.isPending) setRemove(null); }}><DialogContent overlayClassName={overlay} className="rounded-2xl ring-0" showCloseButton={!mutations.remove.isPending}><DialogHeader><DialogTitle>Hapus Soal #{remove.id}?</DialogTitle><DialogDescription>Soal akan dihapus dari bank soal. Hanya soal yang tidak terhubung ke tryout yang dapat dihapus.</DialogDescription></DialogHeader><p className="line-clamp-3 rounded-xl bg-slate-50 p-3 text-sm">{remove.question || 'Soal berupa gambar'}</p>{mutations.remove.error && <p role="alert" className="text-sm text-red-700">{mutations.remove.error.message}</p>}<DialogFooter><Button variant="secondary" disabled={mutations.remove.isPending} onClick={() => setRemove(null)}>Batal</Button><Button variant="destructive" disabled={mutations.remove.isPending} onClick={() => mutations.remove.mutate(remove.id, { onSuccess: () => { setRemove(null); if (data?.questions.length === 1 && filters.page > 1) setFilters((previous) => ({ ...previous, page: previous.page - 1 })); toast.success('Soal berhasil dihapus'); } })}><Trash2 aria-hidden="true" />{mutations.remove.isPending ? 'Menghapus...' : 'Hapus Soal'}</Button></DialogFooter></DialogContent></Dialog>}
+    {usage && <Dialog open onOpenChange={(open) => { if (!open) setUsage(null); }}><DialogContent overlayClassName={overlay} className="max-h-[85dvh] overflow-y-auto rounded-2xl ring-0"><DialogHeader><DialogTitle>Pemakaian Soal #{usage.id}</DialogTitle><DialogDescription>Perubahan konten soal berlaku pada semua tryout ini. Bobot masing-masing tryout tetap dipertahankan. Menghapus soal dari bank akan otomatis melepasnya dari semua tryout.</DialogDescription></DialogHeader><ul className="space-y-2">{usage.linkedTryouts.map((tryout) => <li key={tryout.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><div className="min-w-0"><p className="text-sm font-medium break-words">{tryout.name}</p><p className="mt-1 text-xs text-slate-500">{tryout.type}{tryout.deletedAt ? ' · Tryout sudah dihapus' : ''}</p></div>{!tryout.deletedAt && <Link href={`/admin/tryouts/${tryout.id}/edit?tab=soal`} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Buka tryout ${tryout.name}`}>Buka<ExternalLink aria-hidden="true" className="size-4" /></Link>}</li>)}</ul></DialogContent></Dialog>}
+    {remove && <Dialog open onOpenChange={(open) => { if (!open && !mutations.remove.isPending) setRemove(null); }}>
+      <DialogContent overlayClassName={overlay} className="max-h-[85dvh] overflow-y-auto rounded-2xl ring-0" showCloseButton={!mutations.remove.isPending}>
+        <DialogHeader>
+          <DialogTitle>Hapus Soal #{remove.id}?</DialogTitle>
+          <DialogDescription>{removeUsed
+            ? 'Soal masih digunakan oleh tryout berikut. Jika dihapus, soal akan otomatis dilepas dari semua tryout dan dihapus dari bank soal.'
+            : remove.linkedTryouts.length
+              ? 'Soal ini hanya terhubung ke tryout yang sudah dihapus. Soal akan dilepas dari semua tryout dan dihapus dari bank soal.'
+              : 'Soal ini tidak digunakan oleh tryout aktif dan akan dihapus dari bank soal.'}</DialogDescription>
+        </DialogHeader>
+        <p className="line-clamp-3 rounded-xl bg-slate-50 p-3 text-sm">{remove.question || 'Soal berupa gambar'}</p>
+        {removeUsed && <ul aria-label="Tryout yang masih menggunakan soal" className="space-y-2">
+          {activeRemoveTryouts.map((tryout) => <li key={tryout.id} className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 p-3">
+            <div className="min-w-0"><p className="text-sm font-medium break-words">{tryout.name}</p><p className="mt-1 text-xs text-slate-500">{tryout.type}</p></div>
+            <Link href={`/admin/tryouts/${tryout.id}/edit?tab=soal`} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Buka tryout ${tryout.name}`}>Buka<ExternalLink aria-hidden="true" className="size-4" /></Link>
+          </li>)}
+        </ul>}
+        {mutations.remove.error && <p role="alert" className="text-sm text-red-700">{mutations.remove.error.message}</p>}
+        <DialogFooter>
+          <Button variant="secondary" disabled={mutations.remove.isPending} onClick={() => setRemove(null)}>Batal</Button>
+          <Button variant="destructive" disabled={mutations.remove.isPending} onClick={() => mutations.remove.mutate(remove.id, { onSuccess: () => { setRemove(null); if (data?.questions.length === 1 && filters.page > 1) setFilters((previous) => ({ ...previous, page: previous.page - 1 })); toast.success('Soal berhasil dihapus'); } })}><Trash2 aria-hidden="true" />{mutations.remove.isPending ? 'Menghapus...' : 'Hapus Soal'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>}
   </div>;
 }

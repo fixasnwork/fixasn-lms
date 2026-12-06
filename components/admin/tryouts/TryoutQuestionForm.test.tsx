@@ -24,6 +24,35 @@ const question: Question = {
 };
 
 describe('TryoutQuestionForm', () => {
+  it.each([[], [3], [3, 2, 1, 0, 0, 0]].map((optionWeights) => ({ optionWeights })))('initializes all five option scores when stored link weights are incomplete: $optionWeights', ({ optionWeights }) => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm tryout={tryout} question={{ ...question, optionWeights }} pending={false} onSave={save} onClose={vi.fn()} />);
+    expect(screen.getByLabelText('Bobot A')).toHaveValue(9);
+    for (const label of ['B', 'C', 'D', 'E']) expect(screen.getByLabelText(`Bobot ${label}`)).toHaveValue(0);
+    fireEvent.change(screen.getByLabelText('Bobot E'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      optionWeights: [9, 0, 0, 0, 2],
+      options: expect.arrayContaining([expect.objectContaining({ optionIndex: 4, tkpValue: 2 })]),
+    }));
+  });
+
+  it('edits a bank question with empty link weights using its base option weights', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm question={{ ...question, optionWeights: [] }} pending={false} onSave={save} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Pertanyaan'), { target: { value: 'Pertanyaan diperbarui' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ question: 'Pertanyaan diperbarui', optionWeights: [9, 0, 0, 0, 0] }));
+  });
+
+  it('preserves an explicit complete array of zero scores', () => {
+    const save = vi.fn();
+    render(<TryoutQuestionForm tryout={tryout} question={{ ...question, optionWeights: [0, 0, 0, 0, 0] }} pending={false} onSave={save} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ optionWeights: [0, 0, 0, 0, 0] }));
+  });
+
   function fillQuestion() {
     fireEvent.change(screen.getByLabelText('Pertanyaan'), { target: { value: 'Pertanyaan baru' } });
     for (const label of ['A', 'B', 'C', 'D', 'E']) fireEvent.change(screen.getByLabelText(`Pilihan ${label}`), { target: { value: `Jawaban ${label}` } });

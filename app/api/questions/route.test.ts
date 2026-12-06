@@ -3,10 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GET, POST, PUT, DELETE } from './route';
 
 const db = vi.hoisted(() => ({
-  auth: vi.fn(), $transaction: vi.fn(),
-  question: { findMany: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn() },
+  auth: vi.fn(), $transaction: vi.fn(), $queryRaw: vi.fn(),
+  question: { findMany: vi.fn(), findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), createMany: vi.fn(), update: vi.fn() },
   questionOption: { deleteMany: vi.fn(), createMany: vi.fn() },
-  tryoutQuestion: { count: vi.fn(), update: vi.fn() },
+  tryoutQuestion: { deleteMany: vi.fn(), update: vi.fn() },
 }));
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/adminAuth', () => ({ requireAdmin: db.auth }));
@@ -28,7 +28,8 @@ beforeEach(() => {
   db.question.findUniqueOrThrow.mockResolvedValue({ id: 8, positions: [], options: input.options });
   db.question.create.mockResolvedValue({ id: 8 });
   db.question.update.mockResolvedValue({ id: 8 });
-  db.tryoutQuestion.count.mockResolvedValue(0);
+  db.$queryRaw.mockResolvedValue([]);
+  db.tryoutQuestion.deleteMany.mockResolvedValue({ count: 0 });
 });
 
 function linked(type = 'SKD', optionWeights: number[] = []) {
@@ -36,6 +37,27 @@ function linked(type = 'SKD', optionWeights: number[] = []) {
 }
 
 describe('question bank writes', () => {
+  it.each(['', '?set=a', '?set=b', '?set=trial'])('keeps an empty bank empty on GET %s after deleting the final SKB question', async (query) => {
+    db.question.findMany.mockResolvedValue([]);
+    expect((await DELETE(deletion())).status).toBe(200);
+
+    const response = await GET(new NextRequest(`http://localhost/api/questions${query}`));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ questions: [] });
+    expect(db.question.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { deletedAt: null } }));
+    expect(db.question.createMany).not.toHaveBeenCalled();
+    expect(db.questionOption.createMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes an unused SKB question without changing its classification', async () => {
+    db.question.findUnique.mockResolvedValue({ id: 8, category: 'SKB', usages: ['SKB'] });
+    expect((await DELETE(deletion())).status).toBe(200);
+    expect(db.question.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 8, deletedAt: null }, data: { deletedAt: expect.any(Date) },
+    });
+    expect(db.questionOption.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('guards all methods before accessing the database', async () => {
     db.auth.mockResolvedValue(NextResponse.json({ error: 'Forbidden' }, { status: 403 }));
     for (const handler of [GET, POST, PUT, DELETE]) expect((await handler(deletion())).status).toBe(403);
@@ -87,12 +109,26 @@ describe('question bank writes', () => {
     expect(db.question.update).not.toHaveBeenCalled();
   });
 
-  it('rejects deletion of linked questions and soft-deletes unused questions', async () => {
-    db.tryoutQuestion.count.mockResolvedValueOnce(1);
-    expect((await DELETE(deletion())).status).toBe(409);
-    expect(db.question.update).not.toHaveBeenCalled();
+  it('soft-deletes the question and unlinks every tryout in the same serializable transaction', async () => {
+    db.$queryRaw.mockResolvedValue([{ id: 7 }, { id: 9 }]);
+    db.tryoutQuestion.deleteMany.mockResolvedValue({ count: 2 });
     expect((await DELETE(deletion())).status).toBe(200);
     expect(db.question.update).toHaveBeenCalledWith({ where: { id: 8, deletedAt: null }, data: { deletedAt: expect.any(Date) } });
+    expect(db.tryoutQuestion.deleteMany).toHaveBeenCalledWith({ where: { questionId: 8 } });
+    expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+    expect(db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(db.question.update.mock.invocationCallOrder[0]);
+    expect(db.question.update.mock.invocationCallOrder[0]).toBeLessThan(db.tryoutQuestion.deleteMany.mock.invocationCallOrder[0]);
+  });
+
+  it('does not unlink anything when the question is missing or already deleted', async () => {
+    db.question.update.mockRejectedValueOnce(Object.assign(new Error('Not found'), { code: 'P2025' }));
+    expect((await DELETE(deletion())).status).toBe(409);
+    expect(db.tryoutQuestion.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('reports unlink failures instead of claiming deletion succeeded', async () => {
+    db.tryoutQuestion.deleteMany.mockRejectedValueOnce(new Error('unlink failed'));
+    expect((await DELETE(deletion())).status).toBe(409);
   });
 
   it('reports transaction conflicts without partially saving the form', async () => {

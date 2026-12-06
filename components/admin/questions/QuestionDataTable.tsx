@@ -40,7 +40,10 @@ export default function QuestionDataTable({ questions, positions, disabled, page
     { id: 'positions', header: 'Jabatan', cell: ({ row }) => <p className="w-36 text-sm whitespace-normal break-words text-slate-600">{row.original.positionIds?.length ? row.original.positionIds.map((id) => positionNames.get(id) ?? `Jabatan #${id}`).join(', ') : '—'}</p> },
     {
       id: 'usage', header: 'Pemakaian',
-      cell: ({ row }) => row.original.linkedTryouts.length ? <Button size="sm" variant="secondary" className="bg-brand/5 text-brand" aria-label={`Lihat pemakaian soal #${row.original.id}`} onClick={() => onUsage(row.original)}><Layers aria-hidden="true" />{row.original.linkedTryouts.length} tryout</Button> : <Badge className="border-0 bg-amber-50 text-amber-700">Belum dipakai</Badge>,
+      cell: ({ row }) => {
+        const activeCount = row.original.linkedTryouts.filter((tryout) => !tryout.deletedAt).length;
+        return activeCount ? <Button size="sm" variant="secondary" className="bg-brand/5 text-brand" aria-label={`Lihat pemakaian soal #${row.original.id}`} onClick={() => onUsage(row.original)}><Layers aria-hidden="true" />{activeCount} tryout</Button> : <Badge className="border-0 bg-amber-50 text-amber-700">Belum dipakai</Badge>;
+      },
     },
     {
       id: 'actions', header: () => <span className="block text-right">Aksi</span>,
@@ -53,7 +56,7 @@ export default function QuestionDataTable({ questions, positions, disabled, page
             <DropdownMenuItem className="text-blue-700" disabled={disabled} aria-label={`Edit soal #${question.id}`} onClick={() => onEdit(question)}><Pencil aria-hidden="true" />Edit</DropdownMenuItem>
             <DropdownMenuItem className="text-violet-700" disabled={disabled} aria-label={`Duplikat soal #${question.id}`} onClick={() => onDuplicate(question)}><Copy aria-hidden="true" />Duplikat</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" disabled={disabled || question.linkedTryouts.length > 0} title={question.linkedTryouts.length ? 'Lepaskan soal dari semua tryout sebelum menghapusnya.' : 'Hapus soal'} aria-label={`Hapus soal #${question.id}`} onClick={() => onDelete(question)}><Trash2 aria-hidden="true" />Hapus</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" disabled={disabled} aria-label={`Hapus soal #${question.id}`} onClick={() => onDelete(question)}><Trash2 aria-hidden="true" />Hapus</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu></div>;
       },

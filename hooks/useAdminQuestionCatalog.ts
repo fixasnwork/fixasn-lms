@@ -23,7 +23,7 @@ export function useAdminQuestionCatalog(filters: QuestionCatalogFilters) {
 export function useAdminQuestionMutations() {
   const client = useQueryClient();
   const refresh = () => Promise.all([
-    ['question-bank'], ['questions'], ['tryout-questions'], ['tryouts'], ['all-tryouts'], ['package-tryouts'], ['attempt'],
+    ['question-bank'], ['questions'], ['tryout-questions'], ['tryouts'], ['all-tryouts'], ['package-tryouts'], ['attempt'], ['dashboard', 'summary'],
   ].map((queryKey) => client.invalidateQueries({ queryKey })));
   async function request(url: string, method: string, body?: unknown) {
     const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });

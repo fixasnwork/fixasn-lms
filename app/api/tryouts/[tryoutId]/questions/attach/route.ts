@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/adminAuth';
 import { validateQuestion } from '@/lib/questionValidation';
@@ -28,6 +29,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       `;
       if (rows.length === 0) return { error: 'Tryout tidak ditemukan.', status: 404 };
       const target = await tx.tryout.findUniqueOrThrow({ where: { id: tryoutId } });
+      // Prevent a concurrent bank deletion from leaving a newly attached deleted question.
+      await tx.$queryRaw`
+        SELECT id FROM questions WHERE id IN (${Prisma.join([...questionIds].sort((a, b) => a - b))})
+        AND "deletedAt" IS NULL ORDER BY id FOR SHARE
+      `;
       const questions = await tx.question.findMany({
         where: { id: { in: questionIds }, deletedAt: null }, include: { options: { orderBy: { optionIndex: 'asc' } } },
       });
@@ -58,7 +64,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         skipDuplicates: true,
       });
       return { addedCount: added.count };
-    });
+    }, { isolationLevel: 'Serializable' });
     if ('error' in result) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ success: true, addedCount: result.addedCount });
   } catch {

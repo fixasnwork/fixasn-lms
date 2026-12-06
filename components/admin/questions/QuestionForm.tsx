@@ -35,7 +35,14 @@ export default function QuestionForm({ tryout, question, defaultType = 'SKD', du
   const [image, setImage] = useState(question?.questionImage ?? '');
   const [options, setOptions] = useState(Array.from({ length: 5 }, (_, index) => ({ text: question?.options[index]?.optionText ?? '', image: question?.options[index]?.optionImage ?? '' })));
   const [answer, setAnswer] = useState<number | null>(question ? question.correctAnswer : 0);
-  const [weights, setWeights] = useState(question ? question.optionWeights ?? Array.from({ length: 5 }, (_, index) => getScore(question, index)) : defaultOptionWeights(initialType === 'SKB' ? 'SKB' : 'TWK'));
+  const [weights, setWeights] = useState(() => {
+    if (!question) return defaultOptionWeights(initialType === 'SKB' ? 'SKB' : 'TWK');
+    // Legacy links use [] for inherited weights. Only a complete A–E array
+    // overrides the option scores; otherwise initialize all five editable values.
+    return question.optionWeights?.length === 5
+      ? [...question.optionWeights]
+      : Array.from({ length: 5 }, (_, index) => getScore(question, index));
+  });
   const [explanation, setExplanation] = useState(question?.explanation ?? '');
   const [explanationImage, setExplanationImage] = useState(question?.explanationImage ?? '');
   const [validation, setValidation] = useState('');

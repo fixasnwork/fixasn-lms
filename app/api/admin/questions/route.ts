@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     ...(usage ? { usages: { has: usage } } : {}),
     ...(position ? { positions: position === 'unassigned' ? { none: {} } : { some: { positionId: Number(position) } } } : {}),
     ...(topic ? { topicId: topic === 'unassigned' ? null : Number(topic) } : {}),
-    ...(used ? { tryoutQuestions: used === 'yes' ? { some: {} } : { none: {} } } : {}),
+    ...(used ? { tryoutQuestions: used === 'yes' ? { some: { tryout: { deletedAt: null } } } : { none: { tryout: { deletedAt: null } } } } : {}),
   };
   try {
     const pageSize = 20;

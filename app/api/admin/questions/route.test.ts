@@ -16,6 +16,20 @@ beforeEach(() => {
 });
 
 describe('global question catalog', () => {
+  it('preserves SKB classification and returns an empty catalog when no active questions remain', async () => {
+    db.question.findMany.mockResolvedValueOnce([{
+      id: 8, category: 'SKB', usages: ['SKB'], question: 'Kompetensi bidang',
+      positions: [], topic: null, options: [], tryoutQuestions: [],
+    }]);
+    db.question.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    const before = await (await GET(request())).json();
+    expect(before.questions[0]).toMatchObject({ id: 8, category: 'SKB', usages: ['SKB'] });
+
+    const after = await (await GET(request())).json();
+    expect(after).toEqual({ questions: [], total: 0, page: 1, pageSize: 20 });
+    expect(db.question.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { deletedAt: null } }));
+  });
+
   it('requires admin access before reading any questions', async () => {
     db.auth.mockResolvedValue(NextResponse.json({ error: 'Forbidden' }, { status: 403 }));
     expect((await GET(request())).status).toBe(403);
@@ -34,16 +48,16 @@ describe('global question catalog', () => {
     await GET(request('category=SKB&usage=SKB&position=2&topic=3&used=yes&search=Dokter'));
     expect(db.question.findMany.mock.calls[0][0].where).toEqual({
       deletedAt: null, category: 'SKB', usages: { has: 'SKB' }, positions: { some: { positionId: 2 } }, topicId: 3,
-      tryoutQuestions: { some: {} }, question: { contains: 'Dokter', mode: 'insensitive' },
+      tryoutQuestions: { some: { tryout: { deletedAt: null } } }, question: { contains: 'Dokter', mode: 'insensitive' },
     });
   });
 
   it('supports unused questions and missing labels', async () => {
     await GET(request('used=no&position=unassigned&topic=unassigned'));
-    expect(db.question.findMany.mock.calls[0][0].where).toEqual({ deletedAt: null, tryoutQuestions: { none: {} }, positions: { none: {} }, topicId: null });
+    expect(db.question.findMany.mock.calls[0][0].where).toEqual({ deletedAt: null, tryoutQuestions: { none: { tryout: { deletedAt: null } } }, positions: { none: {} }, topicId: null });
   });
 
-  it('includes options and related tryouts, including deleted tryouts that still prevent deletion', async () => {
+  it('includes options and archived tryout metadata without treating archived links as active usage', async () => {
     db.question.findMany.mockResolvedValue([{ id: 8, question: 'Teks', positions: [{ positionId: 2 }], topic: { name: 'Kompetensi' }, options: [{ optionIndex: 0, tkpValue: 7 }], tryoutQuestions: [{ tryout: { id: 9, name: 'Arsip', type: 'SKB', deletedAt: '2026-12-01' } }] }]);
     const data = await (await GET(request())).json();
     expect(data.questions[0]).toMatchObject({ id: 8, positionIds: [2], topicName: 'Kompetensi', options: [{ tkpValue: 7 }], linkedTryouts: [{ id: 9, deletedAt: '2026-12-01' }] });

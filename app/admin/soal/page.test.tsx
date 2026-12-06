@@ -51,7 +51,7 @@ describe('Bank Soal global catalog', () => {
     expect(screen.getByRole('columnheader', { name: 'Pertanyaan' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Aksi soal #8' }));
-    expect(await screen.findByRole('menuitem', { name: 'Hapus soal #8' })).toHaveAttribute('aria-disabled', 'true');
+    expect(await screen.findByRole('menuitem', { name: 'Hapus soal #8' })).not.toHaveAttribute('aria-disabled', 'true');
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Aksi soal #9' }));
     expect(await screen.findByRole('menuitem', { name: 'Hapus soal #9' })).not.toHaveAttribute('aria-disabled', 'true');
@@ -109,6 +109,37 @@ describe('Bank Soal global catalog', () => {
     expect(state.remove).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Hapus Soal' }));
     expect(state.remove).toHaveBeenCalledWith(9, expect.any(Object));
+  });
+
+  it('warns about active usage and allows confirmed automatic unlinking and deletion', async () => {
+    const user = userEvent.setup();
+    state.questions[0].linkedTryouts.push({ id: 10, name: 'Tryout Arsip', type: 'SKB', deletedAt: '2026-12-01' });
+    render(<SoalPage />);
+    expect(screen.getByRole('button', { name: 'Lihat pemakaian soal #8' })).toHaveTextContent('1 tryout');
+    await user.click(screen.getByRole('button', { name: 'Aksi soal #8' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Hapus soal #8' }));
+    expect(screen.getByRole('dialog', { name: 'Hapus Soal #8?' })).toHaveTextContent('otomatis dilepas dari semua tryout');
+    expect(screen.getByRole('link', { name: 'Buka tryout Tryout Tujuh' })).toHaveAttribute('href', '/admin/tryouts/7/edit?tab=soal');
+    expect(screen.queryByText('Tryout Arsip')).not.toBeInTheDocument();
+    expect(state.remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Hapus Soal' }));
+    expect(state.remove).toHaveBeenCalledWith(8, expect.any(Object));
+  });
+
+  it('allows confirming deletion when all linked tryouts have been deleted', async () => {
+    const user = userEvent.setup();
+    state.questions = [{ ...state.questions[0], category: 'SKB', usages: ['SKB'], linkedTryouts: [
+      { id: 7, name: 'Tryout Arsip', type: 'SKB', deletedAt: '2026-12-01' },
+    ] }];
+    render(<SoalPage />);
+    expect(screen.queryByRole('button', { name: 'Lihat pemakaian soal #8' })).not.toBeInTheDocument();
+    expect(screen.getByText('Belum dipakai')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Aksi soal #8' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Hapus soal #8' }));
+    expect(screen.getByRole('dialog', { name: 'Hapus Soal #8?' })).toHaveTextContent('hanya terhubung ke tryout yang sudah dihapus');
+    expect(state.remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Hapus Soal' }));
+    expect(state.remove).toHaveBeenCalledWith(8, expect.any(Object));
   });
 
   it('shows catalog errors and blocks editing stale results', async () => {

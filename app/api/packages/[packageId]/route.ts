@@ -186,22 +186,7 @@ export async function DELETE(
       return NextResponse.json({ success: true, alreadyDeleted: true });
     }
 
-    // Block deletion if linked records exist
-    const [paymentCount, purchaseCount] = await Promise.all([
-      prisma.payment.count({ where: { packageId } }),
-      prisma.userPurchase.count({ where: { packageId } }),
-    ]);
-
-    if (paymentCount > 0 || purchaseCount > 0) {
-      return NextResponse.json(
-        {
-          error: 'Cannot delete package with existing payment or purchase history. Deactivate it instead.',
-          links: { payments: paymentCount, purchases: purchaseCount },
-        },
-        { status: 409 }
-      );
-    }
-
+    // Keep payment/purchase history; deleted packages no longer grant access.
     // Soft-delete package and remove package-tryout links
     await prisma.$transaction([
       prisma.packageTryout.deleteMany({ where: { packageId } }),

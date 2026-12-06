@@ -1,3 +1,12 @@
+# Investigation: SKB deletion appears as SKD in Bank Soal (December 2026)
+
+Latest requested behavior supersedes the earlier active-usage guard: confirming bank deletion automatically unlinks the question from every tryout and soft-deletes it in one serializable transaction. Both active-use and archive-only dialogs permit confirmation and explain unlinking. Linked tryout locks follow ID order; bank attachment acquires shared question locks and uses serializable isolation to prevent stale concurrent attachments. Attempt records, answers, and saved snapshots are retained. Legacy attempts without snapshots continue to depend on current linked content. No migrations are required.
+
+- Reported surface: `/admin/soal`. Follow-up established a concrete deletion blocker: tryouts are soft-deleted without removing `TryoutQuestion` rows, but both the dropdown and the question DELETE guard previously blocked on any link. Fixed the guard to count only links to non-deleted tryouts. The dropdown now opens a distinct explanatory dialog for active usage and confirmation for unused/archive-only usage. Catalog usage counts and used/unused filters use the same active-tryout definition. Archived links stay intact. No classification-changing path was found in deletion; stored category/usages remain unchanged.
+- Separate confirmed issue: legacy `GET /api/questions` seeded and returned static SKD defaults whenever no active questions remained, including after deleting the last question. Removed this fallback: reads now return the actual empty result without inserting defaults. This endpoint is not the current global catalog's read path, so this fix alone does not establish resolution of the reported case.
+- Regression coverage added for empty legacy reads (all set filters), delete payloads that leave classification untouched, and preserving SKB/empty results in the global catalog. Targeted ESLint and `git diff --check` passed. Tests/build/dev server/migrations were not run, per repository instructions.
+- Follow-up regression coverage includes active-link API rejection, archive-only deletion, active usage filtering/counts, and the two dialog behaviors. Targeted ESLint and diff checks passed again; tests/build/dev server/migrations remain unexecuted.
+
 # Code Path Comparison: "finished tryout" count disagreement
 
 ## Files Examined

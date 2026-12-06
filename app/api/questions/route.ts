@@ -7,49 +7,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { normalizeOptions, validateQuestion, type AdminQuestionInput } from '@/lib/questionValidation';
 import { questionPositionCreate, validateQuestionPositions } from '@/lib/questionAdmin';
 import { validateQuestionTopic } from '@/lib/questionTopics';
-import { QUESTIONS, QUESTIONS_B } from '@/data/questions';
 import type { Question } from '@/lib/types';
-
-/** Seed default questions + options from static data. */
-async function seedDefaults(): Promise<boolean> {
-  const allDefaults = [...QUESTIONS, ...QUESTIONS_B];
-
-  // Insert questions
-  const questionRows = allDefaults.map((q) => ({
-    id: q.id,
-    category: q.category,
-    question: q.question,
-    correctAnswer: q.correctAnswer ?? null,
-  }));
-
-  try {
-    await prisma.question.createMany({
-      data: questionRows,
-      skipDuplicates: true,
-    });
-
-    // Insert options
-    const optionRows = allDefaults.flatMap((q) =>
-      q.options.map((text, idx) => ({
-        questionId: q.id,
-        optionIndex: idx,
-        optionText: text,
-        tkpValue: q.tkpValues?.[idx] ?? null,
-      }))
-    );
-
-    if (optionRows.length > 0) {
-      await prisma.questionOption.createMany({
-        data: optionRows,
-        skipDuplicates: true,
-      });
-    }
-
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function GET(request: NextRequest) {
   const authError = await requireAdmin();
@@ -69,24 +27,8 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    // Fallback: seed from defaults if DB is empty
-    if (!data || data.length === 0) {
-      await seedDefaults();
-
-      // Return static defaults directly after seeding
-      if (set === 'a') return NextResponse.json({ questions: QUESTIONS });
-      if (set === 'b') return NextResponse.json({ questions: QUESTIONS_B });
-      if (set === 'trial') {
-        const trial = [
-          ...QUESTIONS.filter((q) => q.category === 'TWK').slice(0, 3),
-          ...QUESTIONS.filter((q) => q.category === 'TIU').slice(0, 4),
-          ...QUESTIONS.filter((q) => q.category === 'TKP').slice(0, 3),
-        ];
-        return NextResponse.json({ questions: trial });
-      }
-      return NextResponse.json({ questions: [...QUESTIONS, ...QUESTIONS_B] });
-    }
-
+    // An empty bank is valid, including after deleting its last question.
+    // Reads must never reseed or return static questions.
     const questions: Question[] = data.map((row) => ({
       id: row.id,
       category: row.category as Question['category'],
@@ -188,12 +130,16 @@ export async function DELETE(request: NextRequest) {
   const id = Number(request.nextUrl.searchParams.get('id'));
   if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'ID soal tidak valid.' }, { status: 400 });
   try {
-    const deleted = await prisma.$transaction(async (tx) => {
-      if (await tx.tryoutQuestion.count({ where: { questionId: id } })) return false;
+    await prisma.$transaction(async (tx) => {
+      // Follow the tryout editor/snapshot lock order before changing membership.
+      await tx.$queryRaw`
+        SELECT t.id FROM tryouts t
+        WHERE EXISTS (SELECT 1 FROM "tryoutQuestions" tq WHERE tq."tryoutId" = t.id AND tq."questionId" = ${id})
+        ORDER BY t.id FOR UPDATE OF t
+      `;
       await tx.question.update({ where: { id, deletedAt: null }, data: { deletedAt: new Date() } });
-      return true;
+      await tx.tryoutQuestion.deleteMany({ where: { questionId: id } });
     }, { isolationLevel: 'Serializable' });
-    if (!deleted) return NextResponse.json({ error: 'Lepaskan soal dari semua tryout sebelum menghapusnya dari bank.' }, { status: 409 });
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: 'Gagal menghapus soal. Muat ulang dan coba lagi.' }, { status: 409 });

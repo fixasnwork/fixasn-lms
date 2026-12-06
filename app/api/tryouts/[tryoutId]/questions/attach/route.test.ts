@@ -40,6 +40,9 @@ describe('attach bank questions', () => {
   it('appends existing questions in selection order, deduplicating IDs and preserving existing links', async () => {
     const response = await POST(request([3, 1, 2, 3]), context);
     expect(await response.json()).toEqual({ success: true, addedCount: 2 });
+    expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+    expect(db.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(db.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(db.question.findMany.mock.invocationCallOrder[0]);
     expect(db.question.findMany).toHaveBeenCalledWith({ where: { id: { in: [3, 1, 2] }, deletedAt: null }, include: { options: { orderBy: { optionIndex: 'asc' } } } });
     expect(db.tryoutQuestion.createMany).toHaveBeenCalledWith({ data: [
       { tryoutId: 5, questionId: 3, sortOrder: 9, optionWeights: [1, 0, 0, 0, 0] },
