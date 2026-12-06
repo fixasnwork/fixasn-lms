@@ -97,11 +97,11 @@ export function PackagesSection({ packages, isLoading = false, isError = false, 
                     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                       {shown.map((pkg, index) => {
                         return (
-                          <motion.article key={pkg.id} id={variant === "dashboard" ? `paket-${pkg.id}` : undefined} inherit={false}
+                          <motion.article key={pkg.id} id={`paket-${pkg.id}`} inherit={false}
                             initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 18 }}
                             whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.2 }}
                             transition={{ duration: reducedMotion ? 0 : 0.35, delay: reducedMotion ? 0 : (index % columns) * 0.06 }}
-                            className="min-w-0 scroll-mt-6">
+                            className={variant === "dashboard" ? "min-w-0 scroll-mt-6" : "min-w-0 scroll-mt-24"}>
                             {renderPackage ? renderPackage(pkg) : <PackageCard pkg={pkg} onAction={onRegister} />}
                           </motion.article>
                         );

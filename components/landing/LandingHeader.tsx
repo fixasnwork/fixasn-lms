@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 import { Highlight } from "./Highlight";
 
 const NAV_ITEMS = [
-  { href: "#skd", label: "Struktur SKD" },
+  { href: "#skb", label: "Persiapan SKB" },
+  { href: "#skd", label: "SKD" },
   { href: "#paket", label: "Paket Tryout" },
   { href: "#testimoni", label: "Testimoni" },
 ] as const;

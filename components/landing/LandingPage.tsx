@@ -6,6 +6,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { usePackages } from "@/hooks/useTryoutQueries";
 import { LandingHeader } from "./LandingHeader";
 import { HeroSection } from "./HeroSection";
+import { SkbSection } from "./SkbSection";
 import { SkdSection } from "./SkdSection";
 import { PackagesSection } from "./PackagesSection";
 import { TestimonialsSection } from "./TestimonialsSection";
@@ -29,6 +30,7 @@ export function LandingPage() {
       <LandingHeader logoConfig={logoConfig} />
       <HeroSection logoConfig={logoConfig} />
 
+      <SkbSection packages={packages} isLoading={isPending} isError={isError} />
       <SkdSection logoConfig={logoConfig} />
 
       {/* PACKAGES */}

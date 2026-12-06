@@ -46,7 +46,7 @@ describe('LandingPage packages', () => {
       pkg,
       { ...pkg, id: 124, name: 'Paket trial tersembunyi', isTrial: true },
       { ...pkg, id: 125, name: 'Paket kedaluwarsa', endDate: '2000-01-01T00:00:00.000Z' },
-    ] }) });
+    ], tryouts: {} }) });
     renderLanding();
 
     expect(await screen.findByText('Paket database terbaru')).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('LandingPage packages', () => {
   });
 
   it('shows an empty state when the database has no packages', async () => {
-    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ packages: [] }) });
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ packages: [], tryouts: {} }) });
     renderLanding();
     expect(await screen.findByText('Belum ada paket yang tersedia.')).toBeInTheDocument();
     expect(screen.queryByText('Paket lokal lama')).not.toBeInTheDocument();
