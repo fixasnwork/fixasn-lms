@@ -29,14 +29,15 @@ describe('TryoutQuestionForm', () => {
     for (const label of ['A', 'B', 'C', 'D', 'E']) fireEvent.change(screen.getByLabelText(`Pilihan ${label}`), { target: { value: `Jawaban ${label}` } });
   }
 
-  it('requires acknowledging shared edits and preserves custom per-tryout weights', () => {
+  it('shows the shared-edit warning and saves without a checkbox while preserving custom weights', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm tryout={tryout} question={question} pending={false} onSave={save} onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Simpan Perubahan' })).toBeEnabled();
+    expect(screen.getByText(/Soal ini akan berubah di semua tryout/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Kunci jawaban'), { target: { value: '1' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ correctAnswer: 1, optionWeights: [9, 2, 1, 0, 0], usages: ['SKD'], question: 'Pertanyaan bersama' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ confirmSharedEdit: true, correctAnswer: 1, optionWeights: [9, 2, 1, 0, 0], usages: ['SKD'], question: 'Pertanyaan bersama' }));
   });
 
   it('moves default weights to the new key when creating a question', () => {
@@ -95,7 +96,6 @@ describe('TryoutQuestionForm', () => {
   it('preserves existing shared usages and multiple positions without implicit reclassification', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm tryout={tryout} question={{ ...question, usages: ['SKD', 'SKB'], positionIds: [1, 2] }} pending={false} onSave={save} onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'TWK', usages: ['SKD', 'SKB'], positionIds: [1, 2] }));
   });
@@ -104,7 +104,6 @@ describe('TryoutQuestionForm', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm tryout={{ ...tryout, type: 'SKB' }} question={{ ...question, usages: ['SKB'], topicId: 11, positionIds: [1, 2] }} pending={false} onSave={save} onClose={vi.fn()} />);
     expect(screen.getByLabelText('Kategori soal')).toHaveValue('SKB');
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ category: 'TWK', usages: ['SKB'], topicId: 11, positionIds: [1, 2] }));
   });
@@ -113,7 +112,6 @@ describe('TryoutQuestionForm', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm tryout={{ ...tryout, type: 'SKB' }} question={{ ...question, usages: ['SKB'], positionIds: [1, 2] }} pending={false} onSave={save} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Jabatan SKB'), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ positionIds: [2] }));
   });
@@ -174,7 +172,6 @@ describe('TryoutQuestionForm', () => {
     render(<TryoutQuestionForm question={{ ...question, category: 'TKP', correctAnswer: null, optionWeights: [5, 4, 3, 2, 1] }} pending={false} onSave={save} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Tipe soal'), { target: { value: 'SKB' } });
     expect(screen.getByLabelText('Kunci jawaban')).toHaveValue('none');
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Saya memahami/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
     expect(save).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('Pilih satu kunci jawaban');
@@ -186,7 +183,7 @@ describe('TryoutQuestionForm', () => {
   it('prefills duplicate contents, labels, images and base weights without requiring shared-edit confirmation', () => {
     const save = vi.fn();
     render(<TryoutQuestionForm question={{ ...question, optionWeights: undefined, questionImage: 'https://example.com/question.png', explanationImage: 'https://example.com/explanation.png', positionIds: [1, 2] }} duplicate pending={false} onSave={save} onClose={vi.fn()} />);
-    expect(screen.queryByRole('checkbox', { name: /^Saya memahami/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Duplikat' }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ question: 'Pertanyaan bersama', questionImage: 'https://example.com/question.png', explanationImage: 'https://example.com/explanation.png', positionIds: [1, 2], optionWeights: [9, 0, 0, 0, 0], confirmSharedEdit: false }));
   });
